@@ -24,7 +24,8 @@ export function coach(s: GameState, extra: readonly CardDef[] = [], reach?: Reac
     return { text: s.outcome.result === 'won' ? 'You won.' : `You lost: ${s.outcome.reason}`, button: { label: 'Check', kind: 'check' } };
   }
   if (noWinLeft(s, extra)) return { text: NO_WIN_LEFT, button: { label: 'Check', kind: 'check' } };
-  if (reach === 'none') return { text: NO_LINE, button: { label: 'Check', kind: 'check' } };
+  // Still let the stack play out, so you can see why.
+  if (reach === 'none') return { text: NO_LINE, button: s.zones.stack.length ? RESOLVE : { label: 'Check', kind: 'check' } };
   const top = s.zones.stack[s.zones.stack.length - 1];
   if (top?.kind === 'opponent') return { text: `${s.log[s.log.length - 1] ?? `Opponent casts ${top.name}.`} Respond, or Resolve.`, button: RESOLVE };
   if (!s.pileLocked && s.zones.stack.some((c) => c.name === 'Doomsday')) {

@@ -82,6 +82,11 @@ test('12. no line of play wins: say so, with Check', () => {
   expect(coach(s, [], 'none')).toEqual({ text: NO_LINE, button: { label: 'Check', kind: 'check' } });
 });
 
+test('12b. no line of play wins but the stack is busy: say so, and keep Resolve', () => {
+  const s = stateWith({ library: ['A', 'B', 'C', ORACLE], stack: ['Consider'] }, { pileLocked: true });
+  expect(coach(s, [], 'none')).toEqual({ text: NO_LINE, button: { label: 'Resolve', kind: 'resolve' } });
+});
+
 test('13. win, unknown or no result yet change nothing', () => {
   const s = stateWith({ library: ['A', 'B', 'C', ORACLE] }, { pileLocked: true });
   for (const r of ['win', 'unknown', undefined] as const) expect(coach(s, [], r)).toEqual(coach(s));
