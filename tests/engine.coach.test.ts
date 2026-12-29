@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { reduce } from '../src/actions';
-import { anywayMoves, coach, mainMoves, noWinLeft } from '../src/engine/coach';
+import { anywayMoves, coach, mainMoves, NO_LINE, noWinLeft } from '../src/engine/coach';
 import type { GameState } from '../src/state';
 import { stateWith } from './helpers';
 
@@ -74,6 +74,28 @@ test('10. library low enough but no Oracle in hand: go get it', () => {
 
 test('11. library low enough and the Oracle in hand but no mana: find it', () => {
   expect(coach(stateWith({ hand: [ORACLE], library: ['A'] }, { pileLocked: true })).text).toBe("Library 1 is low enough. Find the mana to cast Thassa's Oracle.");
+});
+
+test('12. no line of play wins: say so, with Check', () => {
+  const s = stateWith({ library: ['A', 'B', 'C', ORACLE] }, { pileLocked: true });
+  expect(NO_LINE).toBe("You can't win from here: no line of play wins. Undo to try another way.");
+  expect(coach(s, [], 'none')).toEqual({ text: NO_LINE, button: { label: 'Check', kind: 'check' } });
+});
+
+test('12b. no line of play wins but the stack is busy: say so, and keep Resolve', () => {
+  const s = stateWith({ library: ['A', 'B', 'C', ORACLE], stack: ['Consider'] }, { pileLocked: true });
+  expect(coach(s, [], 'none')).toEqual({ text: NO_LINE, button: { label: 'Resolve', kind: 'resolve' } });
+});
+
+test('13. win, unknown or no result yet change nothing', () => {
+  const s = stateWith({ library: ['A', 'B', 'C', ORACLE] }, { pileLocked: true });
+  for (const r of ['win', 'unknown', undefined] as const) expect(coach(s, [], r)).toEqual(coach(s));
+});
+
+test('14. noWinLeft still comes first', () => {
+  const s = stateWith({ library: ['A', 'B'] }, { pileLocked: true });
+  expect(coach(s, [], 'none').text).toBe(coach(s).text);
+  expect(coach(s).text).toMatch(/no card that wins/);
 });
 
 // ── mainMoves(): one test per move type ──

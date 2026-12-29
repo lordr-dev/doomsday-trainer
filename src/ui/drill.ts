@@ -12,6 +12,7 @@ import { openCardSheet } from './cardSheet';
 import { checkView } from './checkView';
 import { h, openSheet } from './dom';
 import { renderPileBuilder } from './pileBuilder';
+import { knownReach, watchReach } from './reachWatch';
 import { tile } from './tile';
 
 const ORACLE = "Thassa's Oracle";
@@ -77,12 +78,20 @@ export function renderDrill(root: HTMLElement, app: App): void {
   };
   const tileFor = (c: CardInstance) => tile(c, { extra, lifted: ui.lifted === c.id, onTap: () => lift(c.id) });
 
+  // Is a win still possible from here? Searched in the background; the screen redraws
+  // only if not, keeping any open menus open, since nobody tapped anything.
+  watchReach(s, extra, () => {
+    const open = [...root.querySelectorAll('details[open]')].map((el) => el.className);
+    rerender();
+    for (const c of open) root.querySelector(`details.${c.split(' ')[0]}`)?.setAttribute('open', '');
+  });
+
   if (ui.checking) {
     root.append(header(app, d), h('main', { class: 'drill' }, checkView(app, d, ui, rerender, () => { ui.checking = false; rerender(); })));
     return;
   }
 
-  const banner = coach(s, extra);
+  const banner = coach(s, extra, knownReach(s));
   const coachButton = (b: CoachButton) => h('button', {
     class: 'primary coach-btn',
     onclick: () => {

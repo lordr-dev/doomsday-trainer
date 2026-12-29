@@ -1,5 +1,6 @@
 import type { CardDef } from '../cards/types';
 import { noWinLeft } from '../engine/coach';
+import { knownReach } from './reachWatch';
 import { STARTER_SCENARIOS } from '../scenarios/starter';
 import type { GameState } from '../state';
 import { GRADES, type Grade } from '../storage';
@@ -107,6 +108,6 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
 function heading(s: GameState, extra: readonly CardDef[]): string {
   if (s.outcome?.result === 'lost') return `You lost: ${s.outcome.reason}`;
   if (s.outcome?.result === 'won') return s.overrides?.length ? 'Won, but not by the rules' : 'You won';
-  if (noWinLeft(s, extra)) return "You can't win from here";
+  if (noWinLeft(s, extra) || knownReach(s) === 'none') return "You can't win from here";
   return 'Check your pile';
 }
