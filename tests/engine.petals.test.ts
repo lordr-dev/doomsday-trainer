@@ -34,7 +34,7 @@ test('lands enough: no Petal', () => {
   expect(petalPlan(s, id(s, 'hand', ORACLE))).toEqual([]);
 });
 
-test("no plan when the cast fails for another reason (a sorcery at the opponent's end step)", () => {
+test("no plan when the cast fails for another reason (a sorcery on the opponent's turn)", () => {
   const s = stateWith({ hand: ['Ponder'], battlefield: ['Lotus Petal'] }, { pileLocked: true, step: 'oppEnd' });
   expect(petalPlan(s, id(s, 'hand', 'Ponder'))).toBeUndefined();
 });

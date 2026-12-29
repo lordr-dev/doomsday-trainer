@@ -361,7 +361,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
     brief: `${PASS_TURN} The opponent holds Mindbreak Trap: it is free once you cast a third spell in a turn.`,
     hand: [], battlefield: [tapped(SEA), untapped(SEA), untapped('Island')], graveyard: ['Dark Ritual'], stack: ['Doomsday'],
     life: 18, storm: 2, step: 'main', passTurn: true, interaction: ['mindbreak'],
-    notes: ['Dark Ritual and Doomsday were spells one and two, on their turn. Your turn starts the count again.'],
+    notes: ['Dark Ritual and Doomsday were spells one and two this turn. Passing the turn starts the count again.'],
     references: [
       {
         pile: ['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Brainstorm'],

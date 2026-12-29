@@ -4,7 +4,7 @@ import { castCheck } from '../src/engine/play';
 import { applyAction, initHistory, undo } from '../src/history';
 import { stateWith } from './helpers';
 
-const SORCERY_TIMING = "Sorceries can't be cast at the opponent's end step.";
+const OPP_TURN_TIMING = "Only instants and cards with flash can be cast on the opponent's turn.";
 /** A locked pile in your main phase, with the right to pass once. */
 const ready = (patch = {}) => stateWith(
   { library: ['A', 'B', 'C', 'D', 'E'], battlefield: ['Island'] },
@@ -13,9 +13,25 @@ const ready = (patch = {}) => stateWith(
 
 test('Doomsday is a sorcery: it cannot be cast on the opponent\'s turn', () => {
   const s = stateWith({ hand: ['Doomsday'], battlefield: ['Underground Sea'] }, { step: 'oppEnd', mana: { W: 0, U: 0, B: 3, R: 0, G: 0, C: 0 } });
-  expect(castCheck(s, s.zones.hand[0]!.id).problems).toContain(SORCERY_TIMING);
+  expect(castCheck(s, s.zones.hand[0]!.id).problems).toContain(OPP_TURN_TIMING);
   const main = { ...s, step: 'main' as const };
   expect(castCheck(main, s.zones.hand[0]!.id).ok).toBe(true);
+});
+
+const PLENTY = { W: 2, U: 5, B: 5, R: 0, G: 0, C: 2 };
+test.each(["Thassa's Oracle", 'Street Wraith', 'Lotus Petal'])('%s (not an instant) cannot be cast on the opponent\'s turn', (name) => {
+  const s = stateWith({ hand: [name], battlefield: ['Island'] }, { step: 'oppEnd', mana: PLENTY });
+  expect(castCheck(s, s.zones.hand[0]!.id).problems).toContain(OPP_TURN_TIMING);
+  expect(castCheck({ ...s, step: 'main' }, s.zones.hand[0]!.id).ok).toBe(true);
+});
+test.each(['Brainstorm', 'Force of Will', 'Containment Priest'])('%s (an instant or flash) can be cast on the opponent\'s turn', (name) => {
+  const s = stateWith({ hand: [name], battlefield: ['Island'] }, { step: 'oppEnd', mana: PLENTY });
+  expect(castCheck(s, s.zones.hand[0]!.id).problems).not.toContain(OPP_TURN_TIMING);
+});
+test('a land cannot be played on the opponent\'s turn', () => {
+  const s = stateWith({ hand: ['Island'] }, { step: 'oppEnd' });
+  expect(() => reduce(s, { type: 'playLand', id: s.zones.hand[0]!.id })).toThrow("Lands can't be played on the opponent's turn.");
+  expect(reduce({ ...s, step: 'main' }, { type: 'playLand', id: s.zones.hand[0]!.id }).zones.battlefield).toHaveLength(1);
 });
 
 describe('canPassTurn', () => {

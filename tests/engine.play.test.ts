@@ -26,11 +26,11 @@ test('cast refuses an unpayable cost; force casts anyway', () => {
   expect(n.zones.battlefield[0]!.tapped).toBe(false);
 });
 
-test('sorcery at their end step warns via castCheck', () => {
+test('a sorcery on the opponent\'s turn warns via castCheck', () => {
   const s = stateWith({ hand: ['Ponder', 'Consider'], battlefield: ['Island', 'Island'] }, { step: 'oppEnd' });
-  expect(castCheck(s, id(s, 'hand', 'Ponder')).problems).toContain("Sorceries can't be cast at the opponent's end step.");
+  expect(castCheck(s, id(s, 'hand', 'Ponder')).problems).toContain("Only instants and cards with flash can be cast on the opponent's turn.");
   expect(castCheck(s, id(s, 'hand', 'Consider'))).toEqual({ ok: true, problems: [] });
-  expect(() => reduce(s, { type: 'cast', id: id(s, 'hand', 'Ponder') })).toThrow("Sorceries can't");
+  expect(() => reduce(s, { type: 'cast', id: id(s, 'hand', 'Ponder') })).toThrow("Only instants and cards with flash");
 });
 
 test('Force of Will alternative cost exiles a blue card and costs 1 life', () => {
