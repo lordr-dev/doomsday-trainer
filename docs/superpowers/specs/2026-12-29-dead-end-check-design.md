@@ -50,7 +50,7 @@ Proving a dead end means visiting every state, so it is the slow case. A phone m
 - `canStillWin(s, extra, budget): 'win' | 'none' | 'unknown'`.
 - **Moves tried:** for each card in hand, on the battlefield and in the graveyard, every move `mainMoves` gives, with each `needs` filled in every possible way (each colour, each land to sacrifice or return, each blue card to exile). Also Resolve when the stack isn't empty, Pass the turn when `canPassTurn`, and Start my turn on the opponent's turn. Never `anywayMoves`, never manual moves.
 - **Choices tried:** every answer to a pending choice, in every order where order matters (Ponder, Brainstorm, Flow State's bottom order, surveil).
-- **Shuffles:** a shuffle (Ponder's shuffle option, Surgical Extraction) is random from the player's point of view. The search never counts a line through a shuffle as a win. *(My call: a win that needs a lucky shuffle isn't a line you can choose. If it's wrong, the cost is a "can't win" message in a spot where a lucky shuffle could still win.)*
+- **Shuffles:** a shuffle you choose to make (Ponder's shuffle option, cracking a fetch land, resolving Personal Tutor or a cast Edge of Autumn) is random from your point of view. The search never counts a line through one as a win, unless your library then holds at most one distinct card, so the order can't matter. Shuffles the opponent forces (Surgical Extraction) happen as the engine plays them, because you can't avoid them. *(My call: a win that needs a lucky shuffle isn't a line you can choose. If it's wrong, the cost is a "can't win" message in a spot where a lucky shuffle could still win.)*
 - **Repeats:** states already seen are skipped. A state's key is its zones by card name (library and stack in order; hand, battlefield and graveyard sorted), mana, life, storm, step, pending choice, the opponent's hand and `canPass`.
 - **Budget:** at most 20,000 states. Past that the answer is `'unknown'`, and the app says nothing.
 
@@ -70,10 +70,8 @@ Proving a dead end means visiting every state, so it is the slow case. A phone m
 - **Budget:** a tiny budget gives `'unknown'`, and the banner stays as it was.
 - **UI:** the banner changes after the search finishes, and a new tap cancels a running search.
 
-## Open question for you
-**Should it speak up right after lock-in?** If the pile you locked can't win, the message would appear before you've played a card.
-- **Yes (my pick):** that is the mistake, and Undo takes you straight back to the pile builder.
-- **No:** some learners want to play a bad pile out to see why it fails. In that case the check would start only after your first move.
+## Decided: warn right after lock-in
+If the pile you lock in can't win, the message appears at once, before you've played a card. That's where the mistake is, and Undo takes you straight back to the pile builder. (Your decision, 29 December.)
 
 ## Left to the builder
 - How the slices are scheduled (`requestIdleCallback` with a `setTimeout` fallback, or `setTimeout` alone).
