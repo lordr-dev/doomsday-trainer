@@ -468,7 +468,7 @@ export const STARTER_SCENARIOS: ScenarioTemplate[] = [
     }],
   },
   {
-    id: 's12', title: 'They have removal: the perfect pile', difficulty: 3, tags: ['pass the turn', 'removal', 'perfect pile'],
+    id: 's12', title: 'They have removal', difficulty: 3, tags: ['pass the turn', 'removal', 'perfect pile'],
     brief: `${PASS_TURN} The opponent holds Swords to Plowshares and will exile the Oracle with its trigger on the stack. Your devotion then drops to 0.`,
     hand: ['Street Wraith'], battlefield: [tapped(SEA), untapped(SEA), untapped(SEA), untapped('Island')], graveyard: ['Dark Ritual'],
     stack: ['Doomsday'], life: 18, storm: 2, step: 'main', passTurn: true, interaction: ['removal'],

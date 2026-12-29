@@ -68,3 +68,7 @@ test('s08 and s12 also list the cantrip piles that win', () => {
   // s08 no longer claims cycling is the only way.
   expect(STARTER_SCENARIOS.find((s) => s.id === 's08')!.references[0]!.why).not.toMatch(/cycling only/);
 });
+
+test('s12 does not claim one perfect pile: other piles win too', () => {
+  expect(STARTER_SCENARIOS.find((s) => s.id === 's12')!.title).toBe('They have removal');
+});
