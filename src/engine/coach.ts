@@ -4,6 +4,7 @@ import type { CardDef } from '../cards/types';
 import type { GameState } from '../state';
 import { devotionToBlue, landColors } from './cost';
 import { castCheck, hasSubtype, isBlue, isLand, petalPlan } from './play';
+import type { Reach } from './reach';
 
 // What the banner says and which moves a tapped card offers. Pure: reads the state only.
 
@@ -16,12 +17,14 @@ const PASS_TEXT = 'Keep playing, or pass the turn. On their turn you can still c
 const RESOLVE: CoachButton = { label: 'Resolve', kind: 'resolve' };
 
 /** The banner: one sentence (and maybe one button) from the first case that applies. */
-export function coach(s: GameState, extra: readonly CardDef[] = []): { text: string; button?: CoachButton } {
+/** `reach`: the background search's answer for this state, if it has finished (see src/engine/reach.ts). */
+export function coach(s: GameState, extra: readonly CardDef[] = [], reach?: Reach): { text: string; button?: CoachButton } {
   if (s.pending) return { text: s.pending.prompt };
   if (s.outcome) {
     return { text: s.outcome.result === 'won' ? 'You won.' : `You lost: ${s.outcome.reason}`, button: { label: 'Check', kind: 'check' } };
   }
   if (noWinLeft(s, extra)) return { text: NO_WIN_LEFT, button: { label: 'Check', kind: 'check' } };
+  if (reach === 'none') return { text: NO_LINE, button: { label: 'Check', kind: 'check' } };
   const top = s.zones.stack[s.zones.stack.length - 1];
   if (top?.kind === 'opponent') return { text: `${s.log[s.log.length - 1] ?? `Opponent casts ${top.name}.`} Respond, or Resolve.`, button: RESOLVE };
   if (!s.pileLocked && s.zones.stack.some((c) => c.name === 'Doomsday')) {
@@ -71,6 +74,7 @@ export function anywayMoves(s: GameState, id: string, extra: readonly CardDef[] 
   return [{ label: 'Flashback anyway', action: { type: 'cast', id, mode: 'flashback', force: true }, warn: check.problems.join(' ') }];
 }
 
+export const NO_LINE = "You can't win from here: no line of play wins. Undo to try another way.";
 const NO_WIN_LEFT = "You can't win from here: no card that wins is left in your hand, library or on the stack.";
 const WINS = /win the game/i;
 
