@@ -134,6 +134,7 @@ test('Force of Will offers its free cost; it needs a card to exile', () => {
 
 test('Daze offers "Cast free (return an Island)"; Probe offers "Cast for 2 life"', () => {
   const s = stateWith({ hand: ['Daze', 'Gitaxian Probe'], battlefield: ['Island'] });
+  s.zones.stack.push({ id: 'o1', name: 'Swords to Plowshares', tapped: false, kind: 'opponent' });
   expect(labels(s, 'hand', 'Daze')).toContain('Cast free (return an Island)');
   expect(mainMoves(s, id(s, 'hand', 'Daze')).find((m) => m.label.startsWith('Cast free'))!.needs).toBe('land');
   expect(labels(s, 'hand', 'Gitaxian Probe')).toEqual(['Cast ({U/P})', 'Cast for 2 life']);

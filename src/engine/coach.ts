@@ -3,7 +3,7 @@ import { findCard } from '../cards/index';
 import type { CardDef } from '../cards/types';
 import type { GameState } from '../state';
 import { devotionToBlue, landColors } from './cost';
-import { castCheck, hasSubtype, isBlue, isLand, petalPlan } from './play';
+import { castCheck, counterTarget, hasSubtype, isBlue, isLand, needsCounterTarget, petalPlan } from './play';
 import type { Reach } from './reach';
 
 // What the banner says and which moves a tapped card offers. Pure: reads the state only.
@@ -64,8 +64,8 @@ export function anywayMoves(s: GameState, id: string, extra: readonly CardDef[] 
     if (isLand(def)) return [];
     const check = castCheck(s, id, undefined, extra);
     if (check.ok) return [];
-    const top = s.zones.stack[s.zones.stack.length - 1];
-    const target = /Counter target/.test(def?.text ?? '') && top ? { targetId: top.id } : {};
+    const aim = counterTarget(s, def);
+    const target = aim ? { targetId: aim } : {};
     return [{ label: 'Cast anyway', action: { type: 'cast', id, force: true, ...target }, warn: check.problems.join(' ') }];
   }
   const dead = s.zones.graveyard.find((c) => c.id === id);
@@ -111,8 +111,8 @@ function movesFor(s: GameState, id: string, extra: readonly CardDef[]): Move[] {
 function handMoves(s: GameState, id: string, def: CardDef | undefined, extra: readonly CardDef[]): Move[] {
   if (isLand(def)) return [{ label: 'Play land', action: { type: 'playLand', id } }];
   const text = def?.text ?? '';
-  const top = s.zones.stack[s.zones.stack.length - 1];
-  const target = /Counter target/.test(text) && top ? { targetId: top.id } : {};
+  const aim = counterTarget(s, def);
+  const target = aim ? { targetId: aim } : {};
   const moves: Move[] = [];
 
   // Cycling first: it is why a cycler is in the deck.
@@ -121,6 +121,9 @@ function handMoves(s: GameState, id: string, def: CardDef | undefined, extra: re
   if (life) moves.push({ label: `Cycle (${life[1]} life)`, action: { type: 'activate', id, ability: 'cycle' } });
   else if (/Cycling—Sacrifice a land/.test(text)) moves.push({ label: 'Cycle (sacrifice a land)', action: { type: 'activate', id, ability: 'cycle' }, needs: 'land' });
   else if (mana) moves.push({ label: `Cycle (${mana[1]})`, action: { type: 'activate', id, ability: 'cycle' } });
+
+  // A counterspell with nothing to target can't be cast at all (Cast anyway still can).
+  if (needsCounterTarget(def) && !aim) return moves;
 
   const check = castCheck(s, id, undefined, extra);
   const cost = def?.cost ? `Cast (${def.cost})` : 'Cast';
