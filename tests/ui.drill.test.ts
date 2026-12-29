@@ -342,6 +342,69 @@ describe('stuck, and casts that skip the rules', () => {
   });
 });
 
+describe('check after a win with a pile that is not listed', () => {
+  test('says so, shows your pile and the listed one, with no marks', () => {
+    const pile = ['Street Wraith', 'Consider', ORACLE, 'Force of Will', 'Brainstorm'];
+    lock('s04', pile);
+    tapTile('hand', 'Ponder');
+    move('Cast ({U})');
+    button('Resolve').click();
+    ['Consider', 'Street Wraith', ORACLE].forEach(option);
+    confirm();
+    tapTile('hand', 'Consider');
+    move('Cast ({U})');
+    button('Resolve').click();
+    option('Street Wraith');
+    confirm();
+    tapTile('hand', ORACLE);
+    ($('.moves button.primary') as HTMLButtonElement).click();
+    button('Resolve').click();
+    button('Resolve').click();
+    expect(banner()).toBe('You won.');
+    button('Check').click();
+    expect($('.check h2').textContent).toBe('You won with a different pile');
+    expect($$('.check .your-pile li').map((li) => li.textContent)).toEqual(pile);
+    expect($('.check .reference h3').textContent).toBe('Another answer');
+    expect($$('.check .ref-row')).toHaveLength(0);
+    expect($$('.check .mark')).toHaveLength(0);
+    expect($$('.check .reference .ref-pile li').map((li) => li.textContent)).toEqual(['Consider', 'Daze', ORACLE, 'Force of Will', 'Brainstorm']);
+  });
+
+  test('a win with the second listed answer shows that answer first', () => {
+    lock('s08', ['Consider', 'Street Wraith', ORACLE, 'Brainstorm', 'Ponder']);
+    button('Pass the turn').click();
+    button('Start my turn').click();
+    tapTile('hand', 'Consider');
+    move('Cast ({U})');
+    button('Resolve').click();
+    confirm();
+    tapTile('hand', 'Street Wraith');
+    move('Cycle (2 life)');
+    button('Resolve').click();
+    tapTile('hand', ORACLE);
+    ($('.moves button.primary') as HTMLButtonElement).click();
+    tapTile('hand', 'Daze');
+    move('Cast free (return an Island)');
+    ($('.ask-options button') as HTMLButtonElement).click();
+    button('Resolve').click();
+    button('Resolve').click();
+    button('Resolve').click();
+    expect(banner()).toBe('You won.');
+    button('Check').click();
+    expect($('.check h2').textContent).toBe('You won');
+    const first = $$('.check .reference')[0]!;
+    expect(one(first, 'h3').textContent).toBe('Answer 2');
+    expect(all(first, '.ref-row.match')).toHaveLength(5);
+  });
+
+  test('a pile that did not win is still compared card by card', () => {
+    lock('s04', ['Force of Will', 'Daze', ORACLE, 'Brainstorm', 'Consider']);
+    button('Check').click();
+    expect($('.check .reference h3').textContent).toBe('Answer');
+    expect($$('.check .ref-row')).toHaveLength(5);
+  });
+});
+
 describe('check', () => {
   const addMana = (c: string) => ($('[aria-label="Add ' + c + ' mana"]') as HTMLButtonElement).click();
 
