@@ -37,7 +37,7 @@ test('5. anything else on the stack: Resolve it', () => {
   expect(coach(stateWith({ stack: ['Consider'], library: [ORACLE] }, { pileLocked: true }))).toEqual({ text: 'Resolve Consider.', button: { label: 'Resolve', kind: 'resolve' } });
 });
 
-test("6. pile locked at the opponent's end step: start your turn", () => {
+test("6. pile locked on the opponent's turn: start your turn", () => {
   expect(coach(stateWith({ library: [ORACLE] }, { pileLocked: true, step: 'oppEnd' }))).toEqual({
     text: 'Start your turn: untap, then draw.', button: { label: 'Start my turn', kind: 'startTurn' },
   });

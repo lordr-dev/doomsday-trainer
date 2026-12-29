@@ -64,7 +64,7 @@ describe('dealRandomSpot', () => {
       if (!r.ok) throw new Error(r.reason);
       expect(r.state.step).toBe('main');
       const dd = r.state.zones.hand.find((c) => c.name === 'Doomsday')!;
-      expect(castCheck(r.state, dd.id).problems).not.toContain("Sorceries can't be cast at the opponent's end step.");
+      expect(castCheck(r.state, dd.id).problems).not.toContain("Only instants and cards with flash can be cast on the opponent's turn.");
     }
   });
 

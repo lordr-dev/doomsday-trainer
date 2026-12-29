@@ -18,7 +18,9 @@ export interface ActivateOpts { ability: Ability; color?: ManaColor; sacId?: str
 
 const PERMANENT_TYPES = new Set(['Creature', 'Artifact', 'Enchantment', 'Planeswalker', 'Land']);
 const PETAL = 'Lotus Petal';
-const SORCERY_TIMING = "Sorceries can't be cast at the opponent's end step.";
+const OPP_TURN_TIMING = "Only instants and cards with flash can be cast on the opponent's turn.";
+/** Instants and cards with flash can be cast on the opponent's turn; everything else waits for your main phase. */
+const instantSpeed = (def: CardDef | undefined) => !!def && (def.types.includes('Instant') || /^Flash$/m.test(def.text));
 
 export const isPermanent = (def: CardDef | undefined) => def?.types.some((t) => PERMANENT_TYPES.has(t)) ?? false;
 export const isLand = (def: CardDef | undefined) => def?.types.includes('Land') ?? false;
@@ -46,7 +48,7 @@ export function castCheck(s: GameState, id: string, mode?: string, extra: readon
   const def = findCard(card.name, extra);
   const problems: string[] = [];
   if (isLand(def)) problems.push('Lands are played, not cast.');
-  if (s.step === 'oppEnd' && def?.types.includes('Sorcery')) problems.push(SORCERY_TIMING);
+  if (s.step === 'oppEnd' && !isLand(def) && !instantSpeed(def)) problems.push(OPP_TURN_TIMING);
   if (m === 'alt') {
     if (!ALT[def?.name ?? '']) problems.push(`${card.name} has no alternative cost.`);
     if (def?.name === 'Force of Negation' && s.step !== 'oppEnd') problems.push("Force of Negation's free cost works only on the opponent's turn.");
@@ -202,6 +204,7 @@ export function playLand(s: GameState, id: string, extra: readonly CardDef[] = [
   if (!card) throw new Error('That card is not in your hand.');
   const def = findCard(card.name, extra);
   if (!isLand(def)) throw new Error('Only lands can be played.');
+  if (s.step === 'oppEnd') throw new Error("Lands can't be played on the opponent's turn.");
   s.zones.hand.splice(s.zones.hand.indexOf(card), 1);
   s.zones.battlefield.push({ ...card, tapped: /This land enters tapped/.test(def?.text ?? '') });
   const trigger = entersTrigger(card);

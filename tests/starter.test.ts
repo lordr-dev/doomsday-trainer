@@ -55,3 +55,8 @@ describe.each(STARTER_SCENARIOS.map((s) => [s.id, s] as const))('%s', (_id, s) =
     expect(s.stack).toContain('Doomsday');
   });
 });
+
+test("s10's note counts Dark Ritual and Doomsday as this turn's spells, since Doomsday is cast in your main phase", () => {
+  const s10 = STARTER_SCENARIOS.find((s) => s.id === 's10')!;
+  expect(s10.notes).toEqual(['Dark Ritual and Doomsday were spells one and two this turn. Passing the turn starts the count again.']);
+});
