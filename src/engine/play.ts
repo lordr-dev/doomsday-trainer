@@ -71,8 +71,12 @@ export function castCheck(s: GameState, id: string, mode?: string, extra: readon
   if (isLand(def)) problems.push('Lands are played, not cast.');
   if (s.step === 'oppEnd' && !isLand(def) && !instantSpeed(def)) problems.push(OPP_TURN_TIMING);
   const need = counterNeeds(def);
-  if (need && !s.zones.stack.some((c) => fits(c, need))) problems.push(`${card.name} needs ${need === 'spell' ? 'a spell' : 'an ability'} on the stack to target.`);
-  else if (need && targetId) {
+  if (need && !s.zones.stack.some((c) => fits(c, need))) {
+    // Nothing to target: that alone decides it, so cost problems would only distract.
+    problems.push(`${card.name} needs ${need === 'spell' ? 'a spell' : 'an ability'} on the stack to target.`);
+    return { ok: false, problems };
+  }
+  if (need && targetId) {
     const target = s.zones.stack.find((c) => c.id === targetId);
     if (!target || !fits(target, need)) problems.push(`${card.name} can't target ${target?.name ?? 'that'}.`);
   }

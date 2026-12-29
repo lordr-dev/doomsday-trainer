@@ -1,4 +1,5 @@
 import type { CardDef } from '../cards/types';
+import { noWinLeft } from '../engine/coach';
 import { createSearch, REACH_BUDGET, stateKey, type Reach } from '../engine/reach';
 import type { GameState } from '../state';
 
@@ -49,7 +50,8 @@ export function knownReach(s: GameState): Reach | undefined {
  */
 export function watchReach(s: GameState, extra: readonly CardDef[], onDone: () => void): void {
   if (cacheFor !== extra) { cache.clear(); cacheFor = extra; }
-  if (!eligible(s)) return;
+  // With no card that wins left, the coach already says so: no need to search.
+  if (!eligible(s) || noWinLeft(s, extra)) return;
   const key = stateKey(s);
   if (cache.has(key) || running?.key === key) return;
   running?.cancel();

@@ -51,3 +51,9 @@ test('s05: the pile that only won by casting Daze at nothing is now a dead end',
   const pile = ["Thassa's Oracle", 'Street Wraith', 'Daze', 'Force of Will', 'Brainstorm'];
   expect(canStillWin(playLine(t, [`pile ${pile.join('|')}`], deckFor(t, pile)))).toBe('none');
 });
+
+test('with nothing to target, the target is the only reason given', () => {
+  const s = stateWith({ hand: ['Daze'], battlefield: ['Island'] });
+  expect(castCheck(s, id(s, 'hand', 'Daze')).problems).toEqual([NO_SPELL]);
+  expect(castCheck(s, id(s, 'hand', 'Daze'), 'alt').problems).toEqual([NO_SPELL]);
+});
