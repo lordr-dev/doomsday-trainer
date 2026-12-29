@@ -121,7 +121,10 @@ test('Daze: "Counter target spell unless its controller pays {1}." — they neve
 
 test('a counter whose target has left the stack fizzles', () => {
   const s = stateWith({ hand: ['Pact of Negation'] });
-  const r = reduce(reduce(s, { type: 'cast', id: id(s, 'hand', 'Pact of Negation'), targetId: 'gone' }), { type: 'resolveTop' });
+  s.zones.stack.push({ id: 'o1', name: 'Swords to Plowshares', tapped: false, kind: 'opponent' });
+  const cast = reduce(s, { type: 'cast', id: id(s, 'hand', 'Pact of Negation'), targetId: 'o1' });
+  cast.zones.stack.splice(0, 1); // the target leaves before Pact resolves
+  const r = reduce(cast, { type: 'resolveTop' });
   expect(r.log).toContain('Pact of Negation had no target.');
   expect(names(r.zones.graveyard)).toEqual(['Pact of Negation']);
 });

@@ -39,8 +39,29 @@ function zoneFor(mode: CastMode | undefined): 'hand' | 'graveyard' {
   return mode === 'flashback' ? 'graveyard' : 'hand';
 }
 
+/** What a counterspell must target: a spell, an ability, or nothing (not a counterspell, or modal). */
+function counterNeeds(def: CardDef | undefined): 'spell' | 'ability' | undefined {
+  const text = def?.text ?? '';
+  if (/Choose one/.test(text)) return undefined;
+  if (/Counter target activated or triggered ability/.test(text)) return 'ability';
+  if (/Counter target [^.\n]*spell/.test(text)) return 'spell';
+  return undefined;
+}
+
+const fits = (c: CardInstance, need: 'spell' | 'ability') => (need === 'ability' ? c.kind === 'trigger' : c.kind !== 'trigger');
+
+/** Whether the card counters something and so needs a target on the stack. */
+export const needsCounterTarget = (def: CardDef | undefined) => counterNeeds(def) !== undefined;
+
+/** The topmost stack item this counterspell could target, if any. */
+export function counterTarget(s: GameState, def: CardDef | undefined): string | undefined {
+  const need = counterNeeds(def);
+  if (!need) return undefined;
+  return [...s.zones.stack].reverse().find((c) => fits(c, need))?.id;
+}
+
 /** Why casting `id` this way would not work, without changing anything. */
-export function castCheck(s: GameState, id: string, mode?: string, extra: readonly CardDef[] = []): { ok: boolean; problems: string[] } {
+export function castCheck(s: GameState, id: string, mode?: string, extra: readonly CardDef[] = [], targetId?: string): { ok: boolean; problems: string[] } {
   const m = mode as CastMode | undefined;
   const from = zoneFor(m);
   const card = s.zones[from].find((c) => c.id === id);
@@ -49,6 +70,12 @@ export function castCheck(s: GameState, id: string, mode?: string, extra: readon
   const problems: string[] = [];
   if (isLand(def)) problems.push('Lands are played, not cast.');
   if (s.step === 'oppEnd' && !isLand(def) && !instantSpeed(def)) problems.push(OPP_TURN_TIMING);
+  const need = counterNeeds(def);
+  if (need && !s.zones.stack.some((c) => fits(c, need))) problems.push(`${card.name} needs ${need === 'spell' ? 'a spell' : 'an ability'} on the stack to target.`);
+  else if (need && targetId) {
+    const target = s.zones.stack.find((c) => c.id === targetId);
+    if (!target || !fits(target, need)) problems.push(`${card.name} can't target ${target?.name ?? 'that'}.`);
+  }
   if (m === 'alt') {
     if (!ALT[def?.name ?? '']) problems.push(`${card.name} has no alternative cost.`);
     if (def?.name === 'Force of Negation' && s.step !== 'oppEnd') problems.push("Force of Negation's free cost works only on the opponent's turn.");
@@ -70,7 +97,7 @@ function costFor(def: CardDef | undefined, mode: CastMode | undefined) {
 /** Cast a spell from your hand (or graveyard, for flashback). */
 export function cast(s: GameState, id: string, o: CastOpts, extra: readonly CardDef[] = []): void {
   for (const p of o.petals ?? []) sacrificePetal(s, p, extra);
-  const check = castCheck(s, id, o.mode, extra);
+  const check = castCheck(s, id, o.mode, extra, o.targetId);
   const from = zoneFor(o.mode);
   const idx = s.zones[from].findIndex((c) => c.id === id);
   if (idx < 0) throw new Error(check.problems[0]);
@@ -95,7 +122,8 @@ export function cast(s: GameState, id: string, o: CastOpts, extra: readonly Card
   const zone = s.zones[from];
   zone.splice(zone.findIndex((c) => c.id === id), 1);
   const item: CardInstance = { id, name: card.name, tapped: false };
-  if (o.targetId) item.target = o.targetId;
+  const targetId = o.targetId ?? counterTarget(s, def);
+  if (targetId) item.target = targetId;
   if (uncounterable) item.uncounterable = true;
   if (o.mode === 'flashback') item.flashback = true;
   s.zones.stack.push(item);

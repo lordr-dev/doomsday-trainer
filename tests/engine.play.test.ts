@@ -46,12 +46,13 @@ test('Force of Will alternative cost exiles a blue card and costs 1 life', () =>
 
 test('Daze alternative cost returns an Island to hand', () => {
   const s = stateWith({ hand: ['Daze'], battlefield: ['Underground Sea', 'Swamp'] });
+  s.zones.stack.push({ id: 'o1', name: 'Swords to Plowshares', tapped: false, kind: 'opponent' });
   const daze = id(s, 'hand', 'Daze');
   expect(() => reduce(s, { type: 'cast', id: daze, mode: 'alt', returnId: id(s, 'battlefield', 'Swamp') })).toThrow('Island');
   const n = reduce(s, { type: 'cast', id: daze, mode: 'alt', returnId: id(s, 'battlefield', 'Underground Sea') });
   expect(names(n.zones.hand)).toEqual(['Underground Sea']);
   expect(names(n.zones.battlefield)).toEqual(['Swamp']);
-  expect(names(n.zones.stack)).toEqual(['Daze']);
+  expect(names(n.zones.stack)).toEqual(['Swords to Plowshares', 'Daze']);
 });
 
 test('Gitaxian Probe for 2 life', () => {
@@ -151,6 +152,7 @@ test('lands cannot be cast', () => {
 
 test("Force of Negation's free cost works only on the opponent's turn", () => {
   const s = stateWith({ hand: ['Force of Negation', 'Brainstorm'] });
+  s.zones.stack.push({ id: 'o1', name: 'Swords to Plowshares', tapped: false, kind: 'opponent' });
   const fon = id(s, 'hand', 'Force of Negation');
   expect(castCheck(s, fon, 'alt').problems).toContain("Force of Negation's free cost works only on the opponent's turn.");
   expect(castCheck({ ...s, step: 'oppEnd' }, fon, 'alt').ok).toBe(true);
