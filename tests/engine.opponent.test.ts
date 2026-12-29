@@ -160,11 +160,12 @@ test('Stifle counters the Oracle trigger', () => {
   expect(r.outcome).toBeUndefined();
 });
 
-test('instant removal kills the Oracle in response to its trigger', () => {
+test('Swords to Plowshares exiles the Oracle in response to its trigger', () => {
   const t = resolveTop(cast(withOracle({ library: ['A', 'B'] }, { oppHand: ['removal'] }), ORACLE));
-  expect(top(t)).toEqual(expect.objectContaining({ name: 'Instant removal', target: id(t, 'battlefield', ORACLE) }));
+  expect(top(t)).toEqual(expect.objectContaining({ name: 'Swords to Plowshares', target: id(t, 'battlefield', ORACLE) }));
   const r = resolveTop(t);
-  expect(names(r.zones.graveyard)).toEqual([ORACLE]);
+  expect(names(r.zones.exile)).toContain(ORACLE);
+  expect(names(r.zones.graveyard)).not.toContain(ORACLE);
   expect(resolveTop(r).outcome).toBeUndefined();
   // A perfect pile wins anyway.
   const p = resolveTop(resolveTop(resolveTop(cast(withOracle({}, { oppHand: ['removal'] }), ORACLE))));

@@ -245,7 +245,7 @@ function run(s: GameState, step: Step, extra: readonly CardDef[]): void {
       const i = s.zones.battlefield.findIndex((c) => c.id === me?.target);
       if (i < 0) return fizzle(s);
       const [gone] = s.zones.battlefield.splice(i, 1);
-      s.zones.graveyard.push({ ...gone!, tapped: false });
+      s.zones.exile.push({ ...gone!, tapped: false });
       return;
     }
     case 'surgical': {

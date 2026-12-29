@@ -57,6 +57,25 @@ test('8. otherwise: library and the devotion the Oracle will see', () => {
   expect(coach(stateWith({ library: ['A', 'B', 'C', 'D', ORACLE], battlefield: [ORACLE] }, { pileLocked: true })).text).toBe('Library 5 · devotion 4. Get 5 down to 4 or less.');
 });
 
+test('9. against removal the Oracle leaves, so the goal is the devotion without it', () => {
+  const removal = { pileLocked: true, oppHand: ['removal' as const] };
+  expect(coach(stateWith({ library: ['A', 'B', 'C', ORACLE] }, removal)).text).toBe('Library 4 · devotion 0 once they remove the Oracle. Get 4 down to 0.');
+  expect(coach(stateWith({ library: ['A', 'B', ORACLE], battlefield: [ORACLE] }, removal)).text).toBe('Library 3 · devotion 2 once they remove the Oracle. Get 3 down to 2 or less.');
+  // Two cards left is not enough against removal, even with the Oracle and its mana ready.
+  const two = stateWith({ hand: [ORACLE], battlefield: ['Underground Sea', 'Underground Sea'], library: ['A', 'B'] }, removal);
+  expect(coach(two).text).toBe('Library 2 · devotion 0 once they remove the Oracle. Get 2 down to 0.');
+  const empty = stateWith({ hand: [ORACLE], battlefield: ['Underground Sea', 'Underground Sea'], library: [] }, removal);
+  expect(coach(empty).text).toBe("Cast Thassa's Oracle to win.");
+});
+
+test('10. library low enough but no Oracle in hand: go get it', () => {
+  expect(coach(stateWith({ library: ['A', ORACLE] }, { pileLocked: true })).text).toBe("Library 2 is low enough. Now get Thassa's Oracle into your hand.");
+});
+
+test('11. library low enough and the Oracle in hand but no mana: find it', () => {
+  expect(coach(stateWith({ hand: [ORACLE], library: ['A'] }, { pileLocked: true })).text).toBe("Library 1 is low enough. Find the mana to cast Thassa's Oracle.");
+});
+
 // ── mainMoves(): one test per move type ──
 test('a land in hand: Play land', () => {
   const s = stateWith({ hand: ['Island'] });

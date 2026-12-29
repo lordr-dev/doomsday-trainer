@@ -47,7 +47,7 @@ export type Step =
   | { op: 'oppDaze' }
   /** Their Mindbreak Trap: exile every spell of yours on the stack. */
   | { op: 'mindbreak' }
-  /** Their removal: the target permanent goes to your graveyard. */
+  /** Their removal (Swords to Plowshares): the target permanent is exiled. */
   | { op: 'removeTarget' }
   /** Their Surgical Extraction: exile the target from your graveyard, every card with its name from hand and library, then shuffle. */
   | { op: 'surgical' }

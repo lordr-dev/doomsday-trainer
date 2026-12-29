@@ -30,12 +30,16 @@ export function coach(s: GameState, extra: readonly CardDef[] = []): { text: str
   }
   if (top) return { text: `Resolve ${top.name}.`, button: RESOLVE };
   if (s.pileLocked && s.step === 'oppEnd') return { text: 'Start your turn: untap, then draw.', button: { label: 'Start my turn', kind: 'startTurn' } };
-  // The devotion the Oracle will see once it is on the battlefield.
-  const d = devotionToBlue(s, extra) + 2;
+  // The devotion the Oracle's trigger will see: with the Oracle on the battlefield,
+  // or without it if the opponent holds removal for it.
+  const removal = s.oppHand.includes('removal');
+  const d = devotionToBlue(s, extra) + (removal ? 0 : 2);
   const n = s.zones.library.length;
   const oracle = s.zones.hand.find((c) => c.name === ORACLE);
   if (oracle && n <= d && petalPlan(s, oracle.id, extra)) return { text: "Cast Thassa's Oracle to win." };
   if (canPassTurn(s)) return { text: PASS_TEXT, button: { label: 'Pass the turn', kind: 'passTurn' } };
+  if (n <= d) return { text: oracle ? `Library ${n} is low enough. Find the mana to cast Thassa's Oracle.` : `Library ${n} is low enough. Now get Thassa's Oracle into your hand.` };
+  if (removal) return { text: `Library ${n} · devotion ${d} once they remove the Oracle. Get ${n} down to ${d}${d ? ' or less' : ''}.` };
   return { text: `Library ${n} · devotion ${d}. Get ${n} down to ${d} or less.` };
 }
 
