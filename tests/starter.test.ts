@@ -60,3 +60,11 @@ test("s10's note counts Dark Ritual and Doomsday as this turn's spells, since Do
   const s10 = STARTER_SCENARIOS.find((s) => s.id === 's10')!;
   expect(s10.notes).toEqual(['Dark Ritual and Doomsday were spells one and two this turn. Passing the turn starts the count again.']);
 });
+
+test('s08 and s12 also list the cantrip piles that win', () => {
+  const piles = (id: string) => STARTER_SCENARIOS.find((s) => s.id === id)!.references.map((r) => r.pile);
+  expect(piles('s08')).toContainEqual(['Consider', 'Street Wraith', "Thassa's Oracle", 'Brainstorm', 'Ponder']);
+  expect(piles('s12')).toContainEqual(['Consider', 'Street Wraith', "Thassa's Oracle", 'Force of Will', 'Brainstorm']);
+  // s08 no longer claims cycling is the only way.
+  expect(STARTER_SCENARIOS.find((s) => s.id === 's08')!.references[0]!.why).not.toMatch(/cycling only/);
+});

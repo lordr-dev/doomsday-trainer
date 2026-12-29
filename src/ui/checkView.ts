@@ -38,10 +38,23 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
       h('h3', {}, 'Your pile'), h('ol', { class: 'ref-pile' }, mine.map((n) => h('li', {}, n))),
       h('p', {}, 'No reference answer for random spots. Check it yourself.'), host,
     ];
+  } else if (wonWithOtherPile(d, mine)) {
+    // A fair win with a pile no answer lists: yours works too, so no card-by-card marks.
+    body = [
+      flag ? h('div', { class: 'flag-warning', role: 'note' }, h('strong', {}, 'You flagged this answer as wrong.'), flag.note ? ` ${flag.note}` : '') : null,
+      h('h3', {}, 'Your pile'), h('ol', { class: 'ref-pile your-pile' }, mine.map((n) => h('li', {}, n))),
+      ...d.references.map((r, i) => h('article', { class: 'reference' },
+        h('h3', {}, d.references.length > 1 ? `Another answer (${i + 1})` : 'Another answer'),
+        h('ol', { class: 'ref-pile' }, r.pile.map((name) => h('li', {}, name))),
+        h('p', {}, r.why),
+        h('details', { class: 'ref-line' }, h('summary', {}, 'The line'), h('ol', {}, r.line.map((l) => h('li', {}, l.replace(/^\d+\.\s*/, '')))))),
+      ),
+    ];
   } else {
     body = [
       flag ? h('div', { class: 'flag-warning', role: 'note' }, h('strong', {}, 'You flagged this answer as wrong.'), flag.note ? ` ${flag.note}` : '') : null,
-      ...d.references.map((r, i) => h('article', { class: 'reference' },
+      // The answer your pile matches comes first; each keeps its number.
+      ...d.references.map((r, i) => [r, i] as const).sort(([a], [b]) => Number(samePile(b.pile, mine)) - Number(samePile(a.pile, mine))).map(([r, i]) => h('article', { class: 'reference' },
         h('h3', {}, d.references.length > 1 ? `Answer ${i + 1}` : 'Answer'),
         h('ol', { class: 'compare' }, r.pile.map((name, k) => {
           const same = mine[k] === name;
@@ -88,7 +101,7 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
 
   return h('section', { class: 'panel check answers' },
     h('div', { class: 'row' }, h('button', { class: 'small', onclick: back }, '← Back to the table')),
-    h('h2', {}, heading(s, app.extra)),
+    h('h2', {}, d.kind === 'scenario' && wonWithOtherPile(d, mine) ? 'You won with a different pile' : heading(s, app.extra)),
     s.overrides?.length ? h('div', { class: 'overrides', role: 'note' },
       h('p', {}, 'You used tools that skip the rules:'), h('ul', {}, s.overrides.map((l) => h('li', {}, l)))) : null,
     body,
@@ -103,6 +116,15 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
     next ? h('button', { class: 'primary big next', onclick: () => app.startScenario(next) }, 'Next drill →') : null,
   );
 }
+
+/** Won by the rules with a pile that matches none of the listed answers. */
+function wonWithOtherPile(d: DrillSession, mine: string[]): boolean {
+  const s = d.history.present;
+  if (s.outcome?.result !== 'won' || s.overrides?.length || !mine.length) return false;
+  return !d.references.some((r) => samePile(r.pile, mine));
+}
+
+const samePile = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((n, k) => n === b[k]);
 
 /** How the game went, first case that applies. */
 function heading(s: GameState, extra: readonly CardDef[]): string {
