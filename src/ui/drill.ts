@@ -112,7 +112,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
 
   root.append(
     header(app, d),
-    h('main', { class: `drill mat${s.pending ? ' has-choice has-sheet' : ui.lifted ? ' has-sheet' : ''}` },
+    h('main', { class: `drill mat${s.pending?.kind === 'pile' ? ' has-pile' : s.pending ? ' has-choice has-sheet' : ui.lifted ? ' has-sheet' : ''}` },
       h('section', { class: 'banner', role: 'status' }, h('p', { class: 'banner-text' }, withPips(banner.text))),
       ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null,
       oppArea(s, justLogged(d.history)),
@@ -147,6 +147,11 @@ export function renderDrill(root: HTMLElement, app: App): void {
       ui.lifted && !s.pending ? movesSheet(s, ui.lifted, app, act, playMove, rerender) : null,
     ),
   );
+  // The pile builder covers the table: keep the keyboard and screen readers off what's under it.
+  if (s.pending?.kind === 'pile') {
+    for (const el of root.querySelectorAll('header.top, .opp, .stack-zone, .table-row, .piles, .stats, .hand')) el.setAttribute('inert', '');
+    return;
+  }
   // Room below the table as tall as the bottom sheet, so the hand can scroll up above it.
   const sheet = root.querySelector<HTMLElement>('.sheet-inline');
   const main = root.querySelector<HTMLElement>('.drill');
@@ -273,8 +278,12 @@ function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTM
   const rerender = () => app.render();
   if (p.kind === 'pile') {
     const host = h('div', {});
-    renderPileBuilder(host, s, (ids) => { ui.pilePicked = []; act({ type: 'choose', picks: ids }); }, ui.pilePicked, app.extra);
-    return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': 'Build your pile' }, host);
+    renderPileBuilder(host, s, (ids) => { ui.pilePicked = []; act({ type: 'choose', picks: ids }); }, ui.pilePicked, app.extra, {
+      onBack: () => app.go('drills'),
+      hints: app.store.drawHints(),
+      setHints: (on) => app.store.setDrawHints(on),
+    });
+    return h('section', { class: 'sheet-inline choice pile-sheet', role: 'dialog', 'aria-label': 'Build your pile' }, host);
   }
   const head = choiceHead(s);
   if (p.kind === 'yesno') {

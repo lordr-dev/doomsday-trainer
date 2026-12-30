@@ -213,23 +213,86 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .option.on { background: var(--accent-soft); border-color: var(--accent); }
 .order-num { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: 6px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: .8rem; }
 .fan { display: flex; flex-wrap: wrap; gap: 6px; }
-.pool-group h4 { margin: 8px 0 4px; font-size: .85rem; color: var(--muted); }
 .check .compare { padding: 0; list-style: none; display: grid; gap: 4px; }
 .check .ref-row { display: grid; grid-template-columns: 1fr 2ch 1fr; gap: 6px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); }
 .check .ref-row.match { border-color: var(--good); }
 .check .mark { text-align: center; font-weight: 800; }
 .check .ref-row.match .mark { color: var(--good); }
-.pile-builder .pile-columns { display: grid; gap: 12px; }
-/* Lock in stays at the bottom of the sheet while the pool scrolls behind it. */
-.pile-builder .lock-row { position: sticky; bottom: -12px; margin-bottom: -12px; padding: 8px 0 12px; background: var(--panel); border-top: 1px solid var(--line); }
-@media (min-width: 700px) { .pile-builder .pile-columns { grid-template-columns: 1fr 1fr; } }
-.pile-slots { display: grid; gap: 6px; }
-.pile-slots li { display: grid; grid-template-columns: 2ch 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 8px; }
-.slot-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* The pile builder covers the table: a dark page of its own in either theme, with amber for "your move". */
+.has-pile {
+  color-scheme: dark;
+  --panel: #15161a; --card: #22252d; --ink: #ecebe6; --muted: #b7b5ae; --line: #3a3e48;
+  --accent: #f2b84b; --accent-ink: #1b1508; --accent-soft: #3a2f17;
+}
+/* Under the bar (z-index 5), so Undo and More stay usable. */
+.pile-sheet { top: 0; z-index: 4; width: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; display: block; overscroll-behavior: contain; scroll-padding-bottom: 72px; }
+.pile-builder { display: flex; flex-direction: column; min-height: 100%; max-width: 1240px; margin: 0 auto; }
+.pile-columns { flex: 1; display: flex; flex-direction: column; }
+.pile-head { display: flex; gap: 12px; align-items: center; padding: 10px 12px 6px; }
+.pile-head .back { flex: none; width: 44px; padding: 0; background: transparent; }
+.pile-head h2 { font-size: 1.25rem; line-height: 1.15; margin: 0; }
+.pile-why { display: none; margin: 8px 0 0; max-width: 46ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0 12px 6px; font-size: .9rem; }
+.facts div { display: flex; gap: 5px; }
+.facts dt { color: var(--muted); flex: none; }
+.facts dd { margin: 0; font-weight: 600; }
+/* On a phone the pile stays put while your cards scroll under it. */
+.pile-col { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 4px 12px 10px; border-bottom: 1px solid var(--line); }
+.pile-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.pile-title h3 { margin: 0; font-size: .95rem; }
+.hints-btn { background: transparent; }
+.pile-slots { display: grid; gap: 5px; padding: 0; margin: 0; list-style: none; }
+.pile-slots li { display: flex; align-items: center; gap: 10px; min-height: 46px; padding-left: 8px; background: var(--card); border: 1px solid transparent; border-radius: 8px; overflow: hidden; }
+.pile-slots li.open { background: transparent; border-color: var(--line); }
+.pile-slots li.next { border-color: var(--accent); }
+.slot-num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--line); font-size: .9rem; font-weight: 700; }
+.next .slot-num { background: var(--accent); color: var(--accent-ink); }
+.thumb { flex: none; align-self: stretch; width: 46px; background: var(--line); overflow: hidden; position: relative; }
+.thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.slot-text { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
 .slot-name { font-weight: 600; }
-.slot-actions { display: flex; gap: 4px; }
-.pool { display: flex; flex-wrap: wrap; gap: 6px; }
-.pool .count { color: var(--muted); }
+.slot-when { color: var(--muted); font-size: .82rem; }
+.slot-actions { flex: none; display: flex; }
+.slot-actions button { width: 40px; min-height: 44px; padding: 0; background: transparent; border-color: transparent; font-weight: 700; }
+.pool-col { padding: 6px 12px 12px; }
+.pool-group { break-inside: avoid; }
+.pool-group h4 { margin: 8px 0 6px; font-size: .9rem; color: var(--muted); }
+.pool { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pool button { width: 100%; height: 100%; min-height: 46px; padding: 0 10px 0 0; display: flex; align-items: center; gap: 8px; text-align: left; line-height: 1.2; font-size: .92rem; font-weight: 500; background: var(--card); border-color: transparent; border-radius: 8px; overflow: hidden; }
+.pick-name { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.pick-name .hint { display: block; }
+.pool .count { flex: none; color: var(--accent); font-weight: 700; }
+/* Lock in stays at the bottom of the builder while your cards scroll behind it. */
+.pile-builder .lock-row { position: sticky; bottom: 0; z-index: 1; margin: 0; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); }
+/* Too short to hold the pile and still show your cards: let the pile scroll away with the rest. */
+@media (max-height: 720px) and (max-width: 899px) { .pile-col { position: static; } }
+@media (min-width: 900px) {
+  .pile-columns { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); grid-template-rows: auto 1fr; column-gap: 40px; padding: 20px 28px 0; }
+  .pile-head { align-items: flex-start; padding: 0 0 16px; }
+  .pile-head h2 { font-size: 1.6rem; margin-top: 7px; }
+  .pile-why { display: block; }
+  .facts { align-content: center; gap: 12px 28px; padding: 0 0 16px; font-size: 1rem; }
+  .facts div { display: block; }
+  .facts dt { font-size: .88rem; }
+  .facts dd { font-size: 1.1rem; }
+  .pile-col { align-self: start; top: 12px; border: 0; padding: 0 0 16px; }
+  .pile-slots { gap: 10px; }
+  .pile-slots li { min-height: 76px; gap: 14px; padding-left: 14px; }
+  .slot-num { width: 32px; height: 32px; font-size: 1rem; }
+  .pile-slots .thumb { width: 104px; }
+  .slot-name, .slot-empty { font-size: 1.1rem; }
+  .slot-when { font-size: .92rem; margin-top: 2px; }
+  .slot-actions { padding-right: 6px; }
+  .pool-group { padding-bottom: 14px; }
+  .pool-group h4 { margin-top: 0; }
+  .pool-full { margin: 0 0 10px; }
+  .pool-col { padding: 14px 0 6px; border-top: 1px solid var(--line); }
+  .pool-groups { columns: 210px; column-gap: 20px; }
+  .pool { grid-template-columns: 1fr; }
+  .pool .thumb { width: 60px; }
+  .pile-builder .lock-row { padding: 10px 28px; }
+  .pile-builder .lock-row button { max-width: 460px; }
+}
 .search-list { display: grid; gap: 6px; }
 .search-list button { width: 100%; text-align: left; }
 .answers .reference { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
@@ -244,7 +307,6 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .pip { font-family: var(--mono); }
 .scenario-list { padding: 0; list-style: none; }
 .zone-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; }
-.pile-slots { padding: 0; list-style: none; }
 .pile li { display: list-item; }
 .card-image { display: block; width: 100%; max-width: 320px; margin: 0 auto 4px; border-radius: 4.5% / 3.5%; }
 .card-credit { text-align: center; color: var(--muted, #6b6860); margin: 0 0 8px; }

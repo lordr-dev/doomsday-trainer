@@ -61,7 +61,7 @@ describe('playmat', () => {
     button('Resolve Doomsday').click();
     expect(banner()).toBe('Build your pile: pick 5 cards from your library and graveyard, top card first.');
     expect($('.choice').getAttribute('aria-label')).toBe('Build your pile');
-    expect($$('.pool-group h4').map((e) => e.textContent)).toEqual(['Wins', 'Draw and cycle', 'Mana', 'Everything else']);
+    expect($$('.pool-group h4').map((e) => e.textContent)).toEqual(['Wins', 'Draw and cycle', 'Mana', 'Protection', 'Everything else', 'Lands']);
     S01_PILE.forEach(addToPile);
     button('Lock in pile').click();
     expect(life()).toBe('10');
@@ -92,6 +92,29 @@ describe('playmat', () => {
     expect(lockBtn().disabled).toBe(false);
     expect($$('.pool button')).toHaveLength(0);
     expect($('.pool-full').textContent).toBe('All 5 picked. Tap ✕ on a card to swap it.');
+  });
+
+  test('the pile builder says when each card is drawn, and remembers when you turn that off', () => {
+    openScenario('s01');
+    button('Resolve Doomsday').click();
+    expect($$('.slot-when').map((e) => e.textContent)).toEqual(['Your next draw step', '1 extra draw', '2 extra draws', '3 extra draws', '4 extra draws']);
+    button('Hide draw hints').click();
+    expect($$('.slot-when')).toHaveLength(0);
+    expect(store.drawHints()).toBe(false);
+    openScenario('s01');
+    button('Resolve Doomsday').click();
+    expect($$('.slot-when')).toHaveLength(0);
+    expect(button('Show draw hints')).toBeTruthy();
+  });
+
+  test('while the pile builder covers the table, the table is inert; Undo and More are not', () => {
+    openScenario('s01');
+    button('Resolve Doomsday').click();
+    expect($('.table-row').hasAttribute('inert')).toBe(true);
+    expect($('header.top').hasAttribute('inert')).toBe(true);
+    expect($('.bar').closest('[inert]')).toBeNull();
+    button('Undo').click();
+    expect($('.table-row').hasAttribute('inert')).toBe(false);
   });
 
   test('a name runs out once every copy is in the pile', () => {

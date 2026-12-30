@@ -1,26 +1,76 @@
 import { pileRequirement } from '../actions';
+import { artFor } from '../cards/art';
 import { findCard } from '../cards/index';
 import type { CardDef } from '../cards/types';
-import type { CardInstance, GameState } from '../state';
+import { isLand } from '../engine/play';
+import { INTERACTIONS } from '../interactions';
+import { MANA_COLORS, type CardInstance, type GameState } from '../state';
 import { h } from './dom';
+
+/** The pool's groups, by the job a card does in a pile. The first match wins, so a free counterspell is protection, not a draw. */
+const JOBS: { name: string; has: (d: CardDef) => boolean }[] = [
+  { name: 'Lands', has: isLand },
+  { name: 'Wins', has: (d) => d.tags.includes('wincon') },
+  { name: 'Draw and cycle', has: (d) => d.tags.includes('cantrip') },
+  { name: 'Mana', has: (d) => d.tags.includes('mana') },
+  { name: 'Protection', has: (d) => d.tags.includes('protection') || d.tags.includes('interaction') },
+];
+const OTHER = 'Everything else';
+/** The order the groups are shown in: lands last, since they're picked least. */
+const SHOWN = ['Wins', 'Draw and cycle', 'Mana', 'Protection', OTHER, 'Lands'];
+
+export function jobOf(name: string, extra: readonly CardDef[] = []): string {
+  const def = findCard(name, extra);
+  return (def && JOBS.find((j) => j.has(def))?.name) ?? OTHER;
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** When you'd see the card in slot `i` (0 is the top): a drill that lets you pass gives you the next draw step for free. */
+export function whenDrawn(i: number, canPass: boolean): string {
+  if (!canPass) return `${plural(i + 1, 'draw')} away`;
+  return i === 0 ? 'Your next draw step' : plural(i, 'extra draw');
+}
+
+/** "Ponder, Lotus Petal ×2" */
+function tally(cards: readonly { name: string }[]): string {
+  const n = new Map<string, number>();
+  for (const c of cards) n.set(c.name, (n.get(c.name) ?? 0) + 1);
+  return [...n].map(([name, k]) => (k > 1 ? `${name} ×${k}` : name)).join(', ');
+}
+
+/** What the table shows, in words: the builder covers the table while you choose. */
+export function spotFacts(s: GameState, extra: readonly CardDef[] = []): [string, string][] {
+  const lands = s.zones.battlefield.filter((c) => isLand(findCard(c.name, extra)));
+  const others = s.zones.battlefield.filter((c) => !lands.includes(c));
+  const mana = MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => c.repeat(s.mana[c])).join('');
+  const facts: [string, string][] = [
+    // Doomsday takes half your life, rounded up.
+    ['Life after Doomsday', String(Math.floor(s.life / 2))],
+    ['Lands', lands.length ? `${lands.length} (${lands.filter((c) => !c.tapped).length} untapped)` : 'None'],
+    ['Hand', s.zones.hand.length ? tally(s.zones.hand) : 'Empty'],
+  ];
+  if (others.length) facts.push(['Also in play', tally(others)]);
+  if (mana) facts.push(['Mana floating', mana]);
+  facts.push(['Storm', String(s.storm)]);
+  facts.push(['Opponent', s.oppHand.length ? s.oppHand.map((i) => INTERACTIONS[i].label).join(', ') : INTERACTIONS.none.label]);
+  return facts;
+}
+
+export interface PileBuilderOpts {
+  onBack?: () => void;
+  /** Say when each card would be drawn. That makes a drill easier, so it can be turned off. */
+  hints?: boolean;
+  setHints?: (on: boolean) => void;
+}
 
 /**
  * Doomsday's choice: pick `pileRequirement` cards from library + graveyard, top first.
+ * The pile is a column in draw order, next to (or, on a phone, above) the cards you can pick.
  * `picked` holds instance ids and is mutated in place, so the caller keeps the draft across re-renders.
  */
-/** The pool's groups, by the job a card does in a pile. */
-const JOBS: { name: string; has: (tags: readonly string[]) => boolean }[] = [
-  { name: 'Wins', has: (t) => t.includes('wincon') },
-  { name: 'Draw and cycle', has: (t) => t.includes('cantrip') || t.includes('free') },
-  { name: 'Mana', has: (t) => t.includes('mana') },
-];
-
-export function jobOf(name: string, extra: readonly CardDef[] = []): string {
-  const tags = findCard(name, extra)?.tags ?? [];
-  return JOBS.find((j) => j.has(tags))?.name ?? 'Everything else';
-}
-
-export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids: string[]) => void, picked: string[] = [], extra: readonly CardDef[] = []): void {
+export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids: string[]) => void, picked: string[] = [], extra: readonly CardDef[] = [], opts: PileBuilderOpts = {}): void {
+  let hints = opts.hints ?? true;
   const need = pileRequirement(s);
   const pool: CardInstance[] = [...s.zones.library, ...s.zones.graveyard];
   const byId = new Map(pool.map((c) => [c.id, c]));
@@ -28,7 +78,14 @@ export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids:
   // Drop anything that left the pool (e.g. after an undo).
   for (let i = picked.length - 1; i >= 0; i--) if (!byId.has(picked[i]!)) picked.splice(i, 1);
 
+  const thumb = (name: string) => {
+    const art = artFor(name);
+    return h('span', { class: 'thumb' }, art ? h('img', { src: art.art, alt: '', draggable: 'false' }) : null);
+  };
+
   const draw = () => {
+    // Every change redraws the builder: put the keyboard back where it was.
+    const focused = host.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
     const chosen = new Set(picked);
     const groups = new Map<string, CardInstance[]>();
     for (const c of pool) groups.set(c.name, [...(groups.get(c.name) ?? []), c]);
@@ -39,45 +96,68 @@ export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids:
       const left = groups.get(name)!.filter((c) => !chosen.has(c.id));
       const inGy = left.filter((c) => fromGraveyard.has(c.id)).length;
       return h('li', {}, h('button', {
-        'data-name': name,
+        'data-name': name, 'data-key': `add ${name}`,
         disabled: left.length === 0 || full,
         onclick: () => {
           // Library copies first; graveyard copies only once those run out.
           const next = left.find((c) => !fromGraveyard.has(c.id)) ?? left[0];
           if (next) { picked.push(next.id); draw(); }
         },
-      }, h('span', {}, name), h('span', { class: 'count' }, ` ×${left.length}`), inGy ? h('span', { class: 'hint small' }, ` (${inGy} in graveyard)`) : null));
+      }, thumb(name),
+      h('span', { class: 'pick-name' }, name, inGy ? h('span', { class: 'hint small' }, ` (${inGy} in graveyard)`) : null),
+      h('span', { class: 'count' }, ` ×${left.length}`)));
     };
-    const jobs = [...JOBS.map((j) => j.name), 'Everything else'];
-    const poolGroups = jobs.map((job) => {
+    const poolGroups = SHOWN.map((job) => {
       const inJob = names.filter((n) => jobOf(n, extra) === job);
       return inJob.length ? h('div', { class: 'pool-group' }, h('h4', {}, job), h('ul', { class: 'pool' }, inJob.map(poolButton))) : null;
     });
 
     const move = (i: number, j: number) => { [picked[i], picked[j]] = [picked[j]!, picked[i]!]; draw(); };
-    const slots = picked.map((id, i) => h('li', {},
-      h('span', { class: 'slot-num' }, String(i + 1)),
-      h('span', { class: 'slot-name' }, byId.get(id)!.name),
-      h('span', { class: 'slot-actions' },
-        h('button', { class: 'small', 'aria-label': 'Move up', disabled: i === 0, onclick: () => move(i, i - 1) }, '↑'),
-        h('button', { class: 'small', 'aria-label': 'Move down', disabled: i === picked.length - 1, onclick: () => move(i, i + 1) }, '↓'),
-        h('button', { class: 'small', 'aria-label': 'Remove', onclick: () => { picked.splice(i, 1); draw(); } }, '✕')),
-    ));
+    const when = (i: number) => (hints ? h('span', { class: 'slot-when' }, whenDrawn(i, !!s.canPass)) : null);
+    const slots = Array.from({ length: need }, (_, i) => {
+      const id = picked[i];
+      const num = h('span', { class: 'slot-num' }, String(i + 1));
+      if (id === undefined) {
+        const next = i === picked.length;
+        return h('li', { class: next ? 'open next' : 'open' }, num,
+          h('span', { class: 'slot-text' }, h('span', { class: 'slot-empty' }, next ? 'Tap a card to add it' : 'Empty'), when(i)));
+      }
+      const name = byId.get(id)!.name;
+      return h('li', {}, num, thumb(name),
+        h('span', { class: 'slot-text' }, h('span', { class: 'slot-name' }, name), when(i)),
+        h('span', { class: 'slot-actions' },
+          h('button', { 'data-key': `up ${id}`, 'aria-label': 'Move up', disabled: i === 0, onclick: () => move(i, i - 1) }, '↑'),
+          h('button', { 'data-key': `down ${id}`, 'aria-label': 'Move down', disabled: i === picked.length - 1, onclick: () => move(i, i + 1) }, '↓'),
+          h('button', { 'aria-label': 'Remove', onclick: () => { picked.splice(i, 1); draw(); } }, '✕')));
+    });
 
-    // The banner above the sheet gives the instruction; the sheet adds only what the banner doesn't.
-    // Once the pile is full every pool button is disabled, so the pool gives way to one line.
+    // Once the pile is full every pool button is disabled, so on a phone the pool gives way to one line.
+    // On a wide screen the pool sits beside the pile, in nobody's way: it stays, dimmed.
+    const wide = !!window.matchMedia?.('(min-width: 900px)').matches;
     host.replaceChildren(
-      ...(need < 5 ? [h('p', { class: 'hint' }, `Only ${need} card${need === 1 ? '' : 's'} left to choose from: they all go in the pile.`)] : []),
       h('div', { class: 'pile-columns' },
-        h('div', {}, h('h3', {}, `Pile ${picked.length}/${need}, top card first`),
-          picked.length ? h('ol', { class: 'pile-slots' }, slots) : h('p', { class: 'empty' }, 'Tap a card name to add it.')),
-        full
-          ? h('p', { class: 'hint pool-full' }, `All ${need} picked. Tap ✕ on a card to swap it.`)
-          : h('div', {}, h('h3', {}, 'Your cards'), poolGroups),
+        h('div', { class: 'pile-head' },
+          opts.onBack ? h('button', { class: 'back', 'aria-label': 'Back to drills', onclick: opts.onBack }, '←') : null,
+          h('div', {},
+            h('h2', {}, hints ? 'What do you draw, and when?' : 'Build your pile'),
+            hints ? h('p', { class: 'hint pile-why' }, s.canPass
+              ? 'You can pass the turn, so card 1 is your next draw step. Every card under it takes a draw spell or a cycler.'
+              : 'No free draw this turn: every card takes a draw spell or a cycler to reach.') : null)),
+        h('dl', { class: 'facts' }, spotFacts(s, extra).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+        h('div', { class: 'pile-col' },
+          h('div', { class: 'pile-title' },
+            h('h3', {}, `Pile ${picked.length}/${need}, top card first`),
+            h('button', { class: 'small hints-btn', 'data-key': 'hints', onclick: () => { hints = !hints; opts.setHints?.(hints); draw(); } }, hints ? 'Hide draw hints' : 'Show draw hints')),
+          h('ol', { class: 'pile-slots' }, slots)),
+        h('div', { class: 'pool-col' },
+          need < 5 ? h('p', { class: 'hint' }, `Only ${need} card${need === 1 ? '' : 's'} left to choose from: they all go in the pile.`) : null,
+          full ? h('p', { class: 'hint pool-full' }, `All ${need} picked. Tap ✕ on a card to swap it.`) : null,
+          full && !wide ? null : h('div', { class: 'pool-groups' }, poolGroups)),
       ),
       h('div', { class: 'row lock-row' },
-        h('button', { class: 'primary', disabled: picked.length !== need, onclick: () => onLock([...picked]) }, 'Lock in pile')),
+        h('button', { class: 'primary big', disabled: picked.length !== need, onclick: () => onLock([...picked]) }, 'Lock in pile')),
     );
+    if (focused) [...host.querySelectorAll<HTMLElement>('[data-key]')].find((el) => el.dataset.key === focused)?.focus({ preventScroll: true });
   };
 
   host.classList.add('pile-builder');

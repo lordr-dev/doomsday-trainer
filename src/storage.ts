@@ -22,9 +22,12 @@ export interface Store {
   customScenarios(): ScenarioTemplate[];
   saveCustomScenario(t: ScenarioTemplate): void;
   deleteCustomScenario(id: string): void;
+  /** Whether the pile builder says when each card would be drawn. On until turned off. */
+  drawHints(): boolean;
+  setDrawHints(on: boolean): void;
 }
 
-const KEYS = { lists: 'dt.v1.lists', active: 'dt.v1.active', grades: 'dt.v1.grades', flags: 'dt.v1.flags', custom: 'dt.v1.custom' };
+const KEYS = { lists: 'dt.v1.lists', active: 'dt.v1.active', grades: 'dt.v1.grades', flags: 'dt.v1.flags', custom: 'dt.v1.custom', hints: 'dt.v1.hints' };
 
 export const DEFAULT_LIST: DeckList = { id: DEFAULT_LIST_ID, name: DEFAULT_LIST_NAME, text: DEFAULT_LIST_TEXT, customCards: [] };
 
@@ -123,5 +126,7 @@ export function createStore(backend: Storage | null | undefined = defaultBackend
       write(KEYS.custom, i >= 0 ? cs.map((x, j) => (j === i ? t : x)) : [...cs, t]);
     },
     deleteCustomScenario: (id) => write(KEYS.custom, custom().filter((t) => t.id !== id)),
+    drawHints: () => read<boolean>(KEYS.hints, true, (r) => r !== false),
+    setDrawHints: (on) => write(KEYS.hints, on),
   };
 }
