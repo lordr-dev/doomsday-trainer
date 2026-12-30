@@ -27,7 +27,8 @@ Without the art file, cards show as text tiles.
 ## How a drill works
 
 1. Read the spot. The banner at the top of the table always says what to do next, and its button does it.
-2. Press **Resolve Doomsday** and pick the five cards, top of the library first, then **Lock in pile**:
+2. Press **Resolve Doomsday** and pick the five cards, top of the library first, then **Lock in pile**.
+   Each slot says when you'd draw that card; **Hide draw hints** turns that off for a harder drill. Once locked,
    everything else in your library and graveyard is exiled and you lose half your life.
 3. Play the turn out. Tap a card to see its moves (cast, cycle, tap for mana, crack); the engine pays
    costs, draws and resolves effects, and asks you when a card has a choice. The opponent plays the
@@ -44,6 +45,7 @@ and doesn't copy its text (the wiki's content is CC BY-NC-ND 4.0).
 - Design: [docs/superpowers/specs/2026-12-09-doomsday-trainer-design.md](docs/superpowers/specs/2026-12-09-doomsday-trainer-design.md)
 - Plan: [docs/superpowers/plans/2026-12-09-doomsday-trainer-v1.md](docs/superpowers/plans/2026-12-09-doomsday-trainer-v1.md)
 - Playmat redesign: [spec](docs/superpowers/specs/2026-12-10-playmat-design.md), [plan](docs/superpowers/plans/2026-12-10-playmat.md)
+- Pile builder in draw order: [spec](docs/superpowers/specs/2026-12-29-pile-builder-draw-order-design.md)
 
 ## Develop
 
