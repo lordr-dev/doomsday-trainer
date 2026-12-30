@@ -98,25 +98,31 @@ function scenarioRow(app: App, t: ScenarioTemplate, isCustom: boolean): HTMLElem
   const grade = app.store.grade(t.id);
   const flag = app.store.flag(t.id);
   const needs = built.ok ? '' : summarize(built.missing);
+  // Tags, Copy as JSON and Remove: rarely needed, so behind a ⋯ on the drill's own line.
+  const actions = h('div', { class: 'row-actions', hidden: true });
+  const more = h('button', { class: 'small row-more', 'aria-label': `More for ${t.title}`, 'aria-expanded': 'false',
+    onclick: () => {
+      actions.hidden = !actions.hidden;
+      more.setAttribute('aria-expanded', String(!actions.hidden));
+    } }, '⋯');
   const host = h('li', { class: `scenario-row${built.ok ? '' : ' unavailable'}`, 'data-scenario': t.id },
     h('button', { class: 'open', disabled: !built.ok, onclick: () => app.startScenario(t) },
       h('span', { class: 'title' }, t.title),
       h('span', { class: 'dots', 'aria-label': `Difficulty ${t.difficulty} of 3` }, '●'.repeat(t.difficulty) + '○'.repeat(3 - t.difficulty)),
     ),
+    more,
     h('div', { class: 'meta' },
       grade ? h('span', { class: `badge grade-${grade.grade}` }, GRADE_LABEL[grade.grade]) : null,
       flag ? h('span', { class: 'badge flagged', title: flag.note }, 'Flagged') : null,
       built.ok && built.hidden.length ? h('span', { class: 'hint small' }, `${built.hidden.length} answer${built.hidden.length > 1 ? 's' : ''} need cards you don't run`) : null,
       needs ? h('span', { class: 'needs' }, `Needs ${needs} (not in this list)`) : null,
     ),
-    h('details', { class: 'row-more' },
-      h('summary', {}, 'More'),
-      h('div', { class: 'row-actions' },
-        t.tags.map((tag) => h('span', { class: 'tag' }, tag)),
-        h('button', { class: 'small copy-json', onclick: () => copyText(JSON.stringify(t, null, 2), host) }, 'Copy as JSON'),
-        isCustom ? h('button', { class: 'small', onclick: () => { app.store.deleteCustomScenario(t.id); app.render(); } }, 'Remove') : null,
-      ),
-    ),
+    actions,
+  );
+  actions.append(
+    ...t.tags.map((tag) => h('span', { class: 'tag' }, tag)),
+    h('button', { class: 'small copy-json', onclick: () => copyText(JSON.stringify(t, null, 2), host) }, 'Copy as JSON'),
+    ...(isCustom ? [h('button', { class: 'small', onclick: () => { app.store.deleteCustomScenario(t.id); app.render(); } }, 'Remove')] : []),
   );
   return host;
 }

@@ -107,6 +107,9 @@ function apply(next: GameState, a: Action, extra: readonly CardDef[]): GameState
       next.step = 'main';
       next.notes = next.notes.filter((n) => n !== LAND_DROP_NOTE);
       drawCards(next, 1);
+      next.log.push(next.outcome?.reason === LOST_EMPTY_LIBRARY
+        ? "Your turn: you untap, but can't draw from an empty library."
+        : `Your turn: you untap and draw ${next.zones.hand[next.zones.hand.length - 1]?.name}.`);
       return next;
     case 'passTurn':
       if (!canPassTurn(next)) throw new Error("You can't pass the turn now.");
