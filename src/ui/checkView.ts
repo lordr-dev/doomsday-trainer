@@ -56,6 +56,7 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
       // The answer your pile matches comes first; each keeps its number.
       ...d.references.map((r, i) => [r, i] as const).sort(([a], [b]) => Number(samePile(b.pile, mine)) - Number(samePile(a.pile, mine))).map(([r, i]) => h('article', { class: 'reference' },
         h('h3', {}, d.references.length > 1 ? `Answer ${i + 1}` : 'Answer'),
+        h('div', { class: 'compare-head' }, h('span', {}, 'Your pile'), h('span', {}), h('span', {}, 'This answer')),
         h('ol', { class: 'compare' }, r.pile.map((name, k) => {
           const same = mine[k] === name;
           return h('li', { class: `ref-row${same ? ' match' : ''}` },

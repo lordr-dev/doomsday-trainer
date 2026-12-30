@@ -48,13 +48,19 @@ test('lowestTint: the smallest whole percent at which every text colour passes 4
 
 test('readTheme reads the colours and tints from styles.css', () => {
   const theme = readTheme(readFileSync(new URL('../src/ui/styles.css', import.meta.url), 'utf8'));
-  expect(theme.page.light.bg).toEqual(hex('#f6f4ef'));
-  expect(theme.page.dark.bg).toEqual(hex('#15161a'));
-  expect(theme.page.light.texts).toEqual({ ink: hex('#1d1d21'), muted: hex('#5d5b57'), accent: hex('#5b3fb0') });
-  expect(theme.page.dark.texts.muted).toEqual(hex('#a5a39d'));
-  expect(theme.mat.felt).toEqual(hex('#1f2b36'));
-  expect(theme.mat.texts).toEqual({ 'felt-ink': hex('#e9eef2'), 'felt-muted': hex('#a9b8c4'), 'felt-gold': hex('#f0c26a') });
+  expect(theme.page.bg).toEqual(hex('#15161a'));
+  expect(theme.page.texts).toEqual({ ink: hex('#ecebe6'), muted: hex('#b7b5ae'), accent: hex('#f2b84b') });
+  expect(theme.mat.felt).toEqual(hex('#1d2129'));
+  expect(theme.mat.texts).toEqual({ 'felt-ink': hex('#ecebe6'), 'felt-muted': hex('#b7b5ae'), 'felt-gold': hex('#f2b84b') });
   expect(theme.mat.highlight).toBeCloseTo(0.07, 5);
   expect(theme.tints.page).toBeGreaterThanOrEqual(0.6);
   expect(theme.tints.mat).toBeGreaterThanOrEqual(0.6);
+});
+
+test('text on cards, panels and buttons reaches AA', () => {
+  const css = readFileSync(new URL('../src/ui/styles.css', import.meta.url), 'utf8');
+  const c = (name: string) => hex(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`).exec(css)![1]!);
+  for (const on of ['panel', 'card', 'accent-soft'])
+    for (const text of ['ink', 'muted', 'accent', 'good', 'warn', 'bad']) expect(contrast(c(text), c(on)), `${text} on ${on}`).toBeGreaterThanOrEqual(4.5);
+  for (const fill of ['accent', 'good', 'bad']) expect(contrast(c('accent-ink'), c(fill)), `accent-ink on ${fill}`).toBeGreaterThanOrEqual(4.5);
 });

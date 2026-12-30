@@ -91,7 +91,7 @@ try {
     for (let i = 0; i < 3; i++) await bar('Resolve');
     check((await banner()).startsWith("You can't win from here"), at(`s15: banner "${await banner()}"`));
     check(await page.locator('.bar .coach-btn.primary').textContent() === 'Check', at('s15: Check is not the main button'));
-    await moreInside('s15 lost (purple Check in the middle)');
+    await moreInside('s15 lost (amber Check in the middle)');
     await bar('Check');
     check(await heading() === "You can't win from here", at(`s15: heading "${await heading()}"`));
 

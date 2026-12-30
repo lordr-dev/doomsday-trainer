@@ -41,11 +41,13 @@ export function renderSpot(root: HTMLElement, app: App): void {
     h('main', { class: 'spot' },
       h('section', { class: 'panel spot-panel' },
         h('p', { class: 'hint' }, `A hand dealt from ${app.list.name}, with Doomsday and the mana to cast it. You check these yourself.`),
-        h('div', { class: 'row' }, stepSelect),
+        h('label', { class: 'label', for: 'spot-pass' }, 'Turn'), stepSelect,
+        h('p', { class: 'label' }, 'Opponent holds'),
         h('div', { class: 'chips', role: 'group', 'aria-label': 'Opponent interaction (none picked = random)' }, chips),
         h('p', { class: 'hint small' }, ui.picked.size ? 'Opponent has the interaction you picked.' : 'No interaction picked: it will be random.'),
-        h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => deal(randomSeed()) }, 'Deal a random spot')),
-        h('div', { class: 'row' }, codeInput, h('button', {
+        h('div', { class: 'row' }, h('button', { class: 'primary big', onclick: () => deal(randomSeed()) }, 'Deal a random spot')),
+        h('label', { class: 'label', for: 'spot-code' }, 'Or replay a spot'),
+        h('div', { class: 'row replay' }, codeInput, h('button', {
           onclick: () => {
             const seed = seedFromCode(codeInput.value);
             if (seed === undefined) { ui.spotError = 'That code isn\'t valid: codes are 1 to 7 letters and digits.'; rerender(); return; }

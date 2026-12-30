@@ -10,6 +10,8 @@ import { INTERACTION_TAGS } from './links';
 type Filter = 'all' | 'missed' | 'flagged';
 const GRADE_LABEL: Record<Grade, string> = { got: 'Got it', close: 'Close', missed: 'Missed' };
 
+const MARK: Record<Grade, string> = { got: '✓', close: '~', missed: '✕' };
+
 const ui = { filter: 'all' as Filter, importText: '' };
 
 export function resetDrillsState(): void {
@@ -56,7 +58,7 @@ export function renderDrills(root: HTMLElement, app: App): void {
     screenHeader(app, 'All drills'),
     h('main', { class: 'drills' },
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter drills' }, filterChips),
-      groups.length ? groups : h('p', { class: 'empty' }, ui.filter === 'missed' ? 'Nothing marked missed yet.' : 'No flagged drills.'),
+      groups.length ? h('div', { class: 'drill-groups' }, groups) : h('p', { class: 'empty' }, ui.filter === 'missed' ? 'Nothing marked missed yet.' : 'No flagged drills.'),
       importPanel(app),
     ),
     footer(),
@@ -106,13 +108,15 @@ function scenarioRow(app: App, t: ScenarioTemplate, isCustom: boolean): HTMLElem
       more.setAttribute('aria-expanded', String(!actions.hidden));
     } }, '⋯');
   const host = h('li', { class: `scenario-row${built.ok ? '' : ' unavailable'}`, 'data-scenario': t.id },
-    h('button', { class: 'open', disabled: !built.ok, onclick: () => app.startScenario(t) },
+    h('button', { class: 'open', disabled: !built.ok, title: grade ? GRADE_LABEL[grade.grade] : null, onclick: () => app.startScenario(t) },
+      h('span', { class: `state ${grade?.grade ?? ''}`, 'aria-hidden': 'true' }, grade ? MARK[grade.grade] : ''),
+      // The mark shows the grade; screen readers and the tooltip say it.
+      grade ? h('span', { class: 'sr-only' }, `${GRADE_LABEL[grade.grade]}: `) : null,
       h('span', { class: 'title' }, t.title),
       h('span', { class: 'dots', 'aria-label': `Difficulty ${t.difficulty} of 3` }, '●'.repeat(t.difficulty) + '○'.repeat(3 - t.difficulty)),
     ),
     more,
     h('div', { class: 'meta' },
-      grade ? h('span', { class: `badge grade-${grade.grade}` }, GRADE_LABEL[grade.grade]) : null,
       flag ? h('span', { class: 'badge flagged', title: flag.note }, 'Flagged') : null,
       built.ok && built.hidden.length ? h('span', { class: 'hint small' }, `${built.hidden.length} answer${built.hidden.length > 1 ? 's' : ''} need cards you don't run`) : null,
       needs ? h('span', { class: 'needs' }, `Needs ${needs} (not in this list)`) : null,

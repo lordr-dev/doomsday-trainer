@@ -46,6 +46,7 @@ and doesn't copy its text (the wiki's content is CC BY-NC-ND 4.0).
 - Plan: [docs/superpowers/plans/2026-12-09-doomsday-trainer-v1.md](docs/superpowers/plans/2026-12-09-doomsday-trainer-v1.md)
 - Playmat redesign: [spec](docs/superpowers/specs/2026-12-10-playmat-design.md), [plan](docs/superpowers/plans/2026-12-10-playmat.md)
 - Pile builder in draw order: [spec](docs/superpowers/specs/2026-12-29-pile-builder-draw-order-design.md)
+- One dark style on every screen: [spec](docs/superpowers/specs/2026-12-29-dark-style-design.md)
 
 ## Develop
 
