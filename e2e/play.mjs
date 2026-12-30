@@ -5,6 +5,8 @@
 // - A win after "Add mana" is headed "Won, but not by the rules".
 // - The pile builder at 390x844, 360x844 and 360x640: Lock in is in view at 0/5 and 5/5,
 //   the last chip can be reached above it, and the full pile hides the pool.
+// - A tapped card at 390x844 and 360x640 stays in view above its moves.
+// - A tapped card at 390x844 and 360x640 stays in view above its moves.
 // - A choice sheet at 390x844 and 360x640: scrolled down to the hand, the banner (the
 //   instructions) is still on screen and covers neither the hand nor the sheet.
 // Fails on any console error.
@@ -158,7 +160,17 @@ try {
     await page.locator('.bar').getByRole('button', { name: 'Resolve Doomsday', exact: true }).click();
     for (const nm of ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']) await page.locator(`.pool button[data-name="${nm}"]`).click();
     await page.getByRole('button', { name: 'Lock in pile', exact: true }).click();
-    await page.locator('[data-zone="hand"] .tile[data-name="Ponder"]').click();
+    // The card you tap stays in view above its moves.
+    for (const nm of ['Flow State', 'Ponder']) {
+      const t = page.locator(`[data-zone="hand"] .tile[data-name="${nm}"]`);
+      await t.click();
+      // Cards slide to their new places: the slide starts a frame after the tap.
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+      const [tb, mb] = [await t.boundingBox(), await page.locator('.moves').boundingBox()];
+      check(tb && mb && tb.y >= 0 && tb.y + tb.height <= mb.y + 1, at(`tapped ${nm} under its moves ${JSON.stringify({ tb, mb })}`));
+      if (nm !== 'Ponder') await page.locator('.moves button[aria-label="Close"]').click();
+    }
     await page.locator('.moves button[data-label="Cast ({U})"]').click();
     await page.locator('.bar').getByRole('button', { name: 'Resolve', exact: true }).click();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

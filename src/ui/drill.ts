@@ -112,7 +112,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
 
   root.append(
     header(app, d),
-    h('main', { class: `drill mat${s.pending ? ' has-choice' : ''}` },
+    h('main', { class: `drill mat${s.pending ? ' has-choice has-sheet' : ui.lifted ? ' has-sheet' : ''}` },
       h('section', { class: 'banner', role: 'status' }, h('p', { class: 'banner-text' }, withPips(banner.text))),
       ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null,
       oppArea(s),
@@ -147,10 +147,16 @@ export function renderDrill(root: HTMLElement, app: App): void {
       ui.lifted && !s.pending ? movesSheet(s, ui.lifted, app, act, playMove, rerender) : null,
     ),
   );
-  // Room below the table as tall as the choice sheet, so the hand can scroll up above it.
-  const sheet = root.querySelector<HTMLElement>('.choice');
+  // Room below the table as tall as the bottom sheet, so the hand can scroll up above it.
+  const sheet = root.querySelector<HTMLElement>('.sheet-inline');
   const main = root.querySelector<HTMLElement>('.drill');
-  if (sheet && main && sheet.offsetHeight) main.style.setProperty('--choice-h', `${sheet.offsetHeight}px`);
+  if (!sheet || !main || !sheet.offsetHeight) return;
+  main.style.setProperty('--sheet-h', `${sheet.offsetHeight}px`);
+  // The card you tapped stays in view above its moves.
+  const lifted = root.querySelector<HTMLElement>('.tile.lifted');
+  if (!lifted || s.pending) return;
+  const under = lifted.getBoundingClientRect().bottom - (sheet.getBoundingClientRect().top - 8);
+  if (under > 0) window.scrollBy(0, under);
 }
 
 function header(app: App, d: DrillSession): HTMLElement {
