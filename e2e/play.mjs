@@ -6,7 +6,7 @@
 // - The pile builder at 390x844, 360x844 and 360x640: Lock in is in view at 0/5 and 5/5,
 //   the last chip can be reached above it, and the full pile hides the pool.
 // - A tapped card at 390x844 and 360x640 stays in view above its moves.
-// - A tapped card at 390x844 and 360x640 stays in view above its moves.
+// - The drill list at 390x844 and 360x640: each drill is one line, with its ⋯ on that line.
 // - A choice sheet at 390x844 and 360x640: scrolled down to the hand, the banner (the
 //   instructions) is still on screen and covers neither the hand nor the sheet.
 // Fails on any console error.
@@ -180,6 +180,28 @@ try {
     check(hand && sheet && hand.y + hand.height <= sheet.y + 1, at(`hand under the sheet ${JSON.stringify({ hand, sheet })}`));
     await page.close();
   }
+
+  // The drill list: each drill's ⋯ sits on the drill's own line.
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    last = page;
+    page.on('pageerror', (e) => problems.push(`${width}x${height}: page error: ${e.message}`));
+    await page.route('https://cards.scryfall.io/**', (r) => r.abort());
+    const at = (msg) => `${width}x${height} drill list: ${msg}`;
+    await page.goto(pathToFileURL(file).href);
+    await page.getByRole('button', { name: 'All drills', exact: true }).click();
+    const rows = await page.locator('.scenario-row').evaluateAll((lis) => lis.map((li) => {
+      const open = li.querySelector('.open').getBoundingClientRect();
+      const more = li.querySelector('.row-more').getBoundingClientRect();
+      return { id: li.dataset.scenario, onLine: more.top >= open.top - 1 && more.bottom <= open.bottom + 1, inside: more.right <= innerWidth };
+    }));
+    check(rows.length >= 15, at(`only ${rows.length} rows`));
+    for (const r of rows) check(r.onLine && r.inside, at(`${r.id}: ⋯ not on the drill's line ${JSON.stringify(r)}`));
+    // It still opens, and its buttons work.
+    await page.locator('[data-scenario="s01"] .row-more').click();
+    check(await page.locator('[data-scenario="s01"] .copy-json').isVisible(), at('Copy as JSON hidden after ⋯'));
+    await page.close();
+  }
 } catch (e) {
   problems.push(`crashed: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
   if (process.env.PLAY_SHOT && last) await last.screenshot({ path: process.env.PLAY_SHOT }).catch(() => {});
@@ -191,4 +213,4 @@ if (problems.length) {
   console.error(`play: ${problems.length} problem(s)\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640; choice sheet at 390x844, 360x640)');
+console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640; choice sheet at 390x844, 360x640; drill list)');

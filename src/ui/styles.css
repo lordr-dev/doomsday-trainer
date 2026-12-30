@@ -97,8 +97,12 @@ button.big { width: 100%; font-size: 1.05rem; }
 .deck-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); }
 .screen-top { display: flex; align-items: center; gap: 10px; }
 .drill-group h2 { margin-top: 8px; }
-.row-more summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; min-height: 32px; }
-.row-more .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 6px; }
+.scenario-row { grid-template-columns: 1fr auto; align-items: center; }
+.scenario-row > .meta, .scenario-row > .row-actions { grid-column: 1 / -1; }
+.scenario-row > .meta:empty { display: none; }
+.row-more { min-width: 44px; align-self: stretch; color: var(--muted); font-size: 1.1rem; letter-spacing: 1px; background: transparent; border-color: transparent; box-shadow: none; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.row-actions[hidden] { display: none; }
 .scenario-list li, .list-rows li { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 6px; }
 .scenario-list li:first-child, .list-rows li:first-child { border-top: 0; }
 .scenario-list .open { text-align: left; width: 100%; display: flex; justify-content: space-between; gap: 8px; }
