@@ -1,8 +1,8 @@
 import { canPassTurn, type Action } from '../actions';
 import { findCard } from '../cards/index';
 import type { ManaColor } from '../cards/types';
-import { anywayMoves, coach, mainMoves, type CoachButton, type Move } from '../engine/coach';
-import { devotionToBlue, landColors } from '../engine/cost';
+import { anywayMoves, coach, mainMoves, triggerDevotion, type CoachButton, type Move } from '../engine/coach';
+import { landColors } from '../engine/cost';
 import { hasSubtype, isBlue, isLand } from '../engine/play';
 import { applyAction, resetHistory, undo } from '../history';
 import { INTERACTIONS } from '../interactions';
@@ -126,7 +126,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
         },
         h('span', { class: 'deck-count' }, String(lib.length)),
         h('span', { class: 'deck-label' }, s.pileLocked ? 'pile' : 'library'),
-        oracleSeen ? h('span', { class: 'devotion' }, `devotion ${devotionToBlue(s, extra)}`) : null),
+        oracleSeen ? h('span', { class: 'devotion' }, `devotion ${triggerDevotion(s, extra)}`) : null),
       ),
       h('div', { class: 'piles' }, piles('graveyard', 'Graveyard'), piles('exile', 'Exile')),
       h('div', { class: 'stats' },

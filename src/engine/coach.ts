@@ -34,10 +34,8 @@ export function coach(s: GameState, extra: readonly CardDef[] = [], reach?: Reac
   }
   if (top) return { text: `Resolve ${top.name}.`, button: RESOLVE };
   if (s.pileLocked && s.step === 'oppEnd') return { text: 'Start your turn: untap, then draw.', button: { label: 'Start my turn', kind: 'startTurn' } };
-  // The devotion the Oracle's trigger will see: with the Oracle on the battlefield,
-  // or without it if the opponent holds removal for it.
   const removal = s.oppHand.includes('removal');
-  const d = devotionToBlue(s, extra) + (removal ? 0 : 2);
+  const d = triggerDevotion(s, extra);
   const n = s.zones.library.length;
   const oracle = s.zones.hand.find((c) => c.name === ORACLE);
   if (oracle && n <= d && petalPlan(s, oracle.id, extra)) return { text: "Cast Thassa's Oracle to win." };
@@ -73,6 +71,17 @@ export function anywayMoves(s: GameState, id: string, extra: readonly CardDef[] 
   const check = castCheck(s, id, 'flashback', extra);
   if (check.ok) return [];
   return [{ label: 'Flashback anyway', action: { type: 'cast', id, mode: 'flashback', force: true }, warn: check.problems.join(' ') }];
+}
+
+/**
+ * The devotion Thassa's Oracle's trigger will see. Once its trigger is waiting, that is
+ * the battlefield now. Before, an Oracle still to enter (in hand or on the stack) adds
+ * its UU, unless the opponent holds removal for it.
+ */
+export function triggerDevotion(s: GameState, extra: readonly CardDef[] = []): number {
+  const waiting = s.zones.stack.some((c) => c.kind === 'trigger' && c.name === `${ORACLE} trigger`);
+  if (waiting) return devotionToBlue(s, extra);
+  return devotionToBlue(s, extra) + (s.oppHand.includes('removal') ? 0 : 2);
 }
 
 export const NO_LINE = "You can't win from here: no line of play wins. Undo to try another way.";
