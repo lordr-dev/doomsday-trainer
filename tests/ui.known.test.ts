@@ -43,3 +43,17 @@ test('the pile box shows the devotion the banner uses, with the Oracle in hand a
   move('Cast ({U}{U})');
   expect($('.deck .devotion').textContent).toBe('devotion 2');
 });
+
+test('the line under their hand shows only what just happened', () => {
+  lock('s07', ['Consider', 'Street Wraith', ORACLE, 'Force of Will', 'Ponder']);
+  const line = () => root.querySelector('.opp .log-line')?.textContent ?? null;
+  button('Pass the turn').click();
+  expect(line()).toMatch(/^You pass the turn/);
+  button('Start my turn').click();
+  expect(line()).toBe('Your turn: you untap and draw Consider.');
+  tapTile('hand', 'Consider');
+  move('Cast ({U})');
+  expect(line()).toBeNull();
+  const history = all(root, '.more-menu .log li').map((li) => li.textContent);
+  expect(history.slice(-2)).toEqual([expect.stringMatching(/^You pass the turn/), 'Your turn: you untap and draw Consider.']);
+});

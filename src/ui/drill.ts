@@ -4,7 +4,7 @@ import type { ManaColor } from '../cards/types';
 import { anywayMoves, coach, mainMoves, triggerDevotion, type CoachButton, type Move } from '../engine/coach';
 import { landColors } from '../engine/cost';
 import { hasSubtype, isBlue, isLand } from '../engine/play';
-import { applyAction, resetHistory, undo } from '../history';
+import { applyAction, resetHistory, undo, type History } from '../history';
 import { INTERACTIONS } from '../interactions';
 import { findInstance, MANA_COLORS, type CardInstance, type GameState, type InteractionId, type Zone } from '../state';
 import type { App, DrillSession } from './app';
@@ -115,7 +115,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
     h('main', { class: `drill mat${s.pending ? ' has-choice has-sheet' : ui.lifted ? ' has-sheet' : ''}` },
       h('section', { class: 'banner', role: 'status' }, h('p', { class: 'banner-text' }, withPips(banner.text))),
       ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null,
-      oppArea(s),
+      oppArea(s, justLogged(d.history)),
       h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
         s.zones.stack.length ? [...s.zones.stack].reverse().map(tileFor) : h('p', { class: 'empty' }, 'Stack empty')),
       h('div', { class: 'table-row' },
@@ -165,11 +165,17 @@ function header(app: App, d: DrillSession): HTMLElement {
     h('h1', {}, d.title));
 }
 
-function oppArea(s: GameState): HTMLElement {
+/** The log line the last action wrote, if it wrote one. Older lines stay under More. */
+function justLogged(hist: History): string | undefined {
+  const s = hist.present;
+  const before = hist.past[hist.past.length - 1]?.log.length ?? 0;
+  return s.log.length > before ? s.log[s.log.length - 1] : undefined;
+}
+
+function oppArea(s: GameState, last: string | undefined): HTMLElement {
   const chips = s.oppHand.length
     ? s.oppHand.map((i) => h('span', { class: 'opp-chip', title: INTERACTIONS[i].text }, h('strong', {}, INTERACTIONS[i].label), ' ', h('span', { class: 'hint small' }, INTERACTIONS[i].text)))
     : [h('span', { class: 'opp-chip none' }, h('strong', {}, s.interaction.includes('none') || !s.interaction.length ? INTERACTIONS.none.label : 'Their hand is empty'))];
-  const last = s.log[s.log.length - 1];
   return h('section', { class: 'opp' }, h('div', { class: 'opp-hand' }, chips), last ? h('p', { class: 'log-line' }, last) : null);
 }
 
