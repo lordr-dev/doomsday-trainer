@@ -20,7 +20,8 @@ export function one(root: ParentNode, sel: string): HTMLElement {
 }
 
 export function buttonIn(within: ParentNode, text: string): HTMLButtonElement {
-  const b = [...within.querySelectorAll('button')].find((x) => x.textContent?.trim() === text);
+  // A label with mana codes is drawn as symbols: find it by its plain label too.
+  const b = [...within.querySelectorAll('button')].find((x) => x.dataset.label === text || x.textContent?.trim() === text);
   if (!b) throw new Error(`no button "${text}"`);
   return b;
 }

@@ -33,7 +33,8 @@ try {
     await page.route('https://cards.scryfall.io/**', (r) => r.abort());
     const at = (msg) => `${width}px: ${msg}`;
 
-    const button = (name, scope = page) => scope.getByRole('button', { name, exact: true });
+    // A label with mana codes is drawn as symbols and read out in words: match its plain label too.
+    const button = (name, scope = page) => scope.locator(`button[data-label="${name}"]`).or(scope.getByRole('button', { name, exact: true })).first();
     const bar = (name) => button(name, page.locator('.bar')).click();
     const banner = () => page.locator('.banner-text').textContent();
     const tile = (name, zone = 'hand') => page.locator(`[data-zone="${zone}"] .tile[data-name="${name}"]`).first();

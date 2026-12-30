@@ -12,6 +12,7 @@ import { openCardSheet } from './cardSheet';
 import { checkView } from './checkView';
 import { h, openSheet } from './dom';
 import { renderPileBuilder } from './pileBuilder';
+import { labelButton, withPips } from './pips';
 import { knownReach, watchReach } from './reachWatch';
 import { tile } from './tile';
 
@@ -100,7 +101,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
       else if (b.kind === 'passTurn') act({ type: 'passTurn' });
       else act({ type: 'resolveTop' });
     },
-  }, b.label);
+  }, withPips(b.label));
 
   const oracleSeen = [...s.zones.hand, ...s.zones.stack, ...s.zones.battlefield].some((c) => c.name === ORACLE);
   const lib = s.zones.library;
@@ -111,8 +112,8 @@ export function renderDrill(root: HTMLElement, app: App): void {
 
   root.append(
     header(app, d),
-    h('main', { class: 'drill mat' },
-      h('section', { class: 'banner', role: 'status' }, h('p', { class: 'banner-text' }, banner.text)),
+    h('main', { class: `drill mat${s.pending ? ' has-choice' : ''}` },
+      h('section', { class: 'banner', role: 'status' }, h('p', { class: 'banner-text' }, withPips(banner.text))),
       ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null,
       oppArea(s),
       h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
@@ -146,6 +147,10 @@ export function renderDrill(root: HTMLElement, app: App): void {
       ui.lifted && !s.pending ? movesSheet(s, ui.lifted, app, act, playMove, rerender) : null,
     ),
   );
+  // Room below the table as tall as the choice sheet, so the hand can scroll up above it.
+  const sheet = root.querySelector<HTMLElement>('.choice');
+  const main = root.querySelector<HTMLElement>('.drill');
+  if (sheet && main && sheet.offsetHeight) main.style.setProperty('--choice-h', `${sheet.offsetHeight}px`);
 }
 
 function header(app: App, d: DrillSession): HTMLElement {
@@ -201,20 +206,20 @@ function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) =>
   let body: (HTMLElement | null)[];
   if (asking) {
     body = [h('p', { class: 'hint' }, askPrompt(asking)), h('div', { class: 'ask-options' }, askOptions(s, card, asking, app).map(([label, patch]) =>
-      h('button', { onclick: () => playMove({ ...asking, action: { ...asking.action, ...patch } as Action }) }, label)))];
+      labelButton(label, { onclick: () => playMove({ ...asking, action: { ...asking.action, ...patch } as Action }) })))];
   } else {
     body = moves.map((m, i) => h('div', { class: 'move' },
-      h('button', {
+      labelButton(m.label, {
         class: m.primary ? 'primary big' : '',
         onclick: () => { if (m.needs) { ui.asking = i; rerender(); } else playMove(m); },
-      }, m.label),
-      m.warn ? h('p', { class: 'warn small' }, m.warn) : null));
+      }),
+      m.warn ? h('p', { class: 'warn small' }, withPips(m.warn)) : null));
     if (!moves.length) {
       body.push(h('p', { class: 'hint' }, zone === 'stack' ? 'Only the top of the stack can resolve.'
-        : anyway[0] ? `Can't cast it now: ${anyway[0].warn}` : 'No game move for this card right now.'));
+        : anyway[0] ? withPips(`Can't cast it now: ${anyway[0].warn}`) : 'No game move for this card right now.'));
     }
     const zoneMoves = card.kind ? [] : [
-      ...anyway.map((m) => h('button', { title: m.warn ?? '', onclick: () => playMove(m) }, m.label)),
+      ...anyway.map((m) => labelButton(m.label, { title: m.warn ?? '', onclick: () => playMove(m) })),
       ...(zone === 'battlefield' ? [h('button', { onclick: () => act({ type: 'tap', id, tapped: !card.tapped }) }, card.tapped ? 'Untap' : 'Tap (no mana)')] : []),
       ...ZONE_MOVES.filter((m) => m.to !== zone || zone === 'library').map((m) => h('button', { onclick: () => act({ type: 'move', id, to: m.to, at: m.at }) }, m.label)),
     ];
@@ -259,11 +264,12 @@ function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTM
     renderPileBuilder(host, s, (ids) => { ui.pilePicked = []; act({ type: 'choose', picks: ids }); }, ui.pilePicked, app.extra);
     return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': 'Build your pile' }, host);
   }
+  const head = choiceHead(s);
   if (p.kind === 'yesno') {
     return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': p.prompt },
-      h('p', { class: 'prompt' }, p.prompt),
+      head,
       h('div', { class: 'row' },
-        h('button', { class: 'primary', onclick: () => act({ type: 'choose', picks: ['yes'] }) }, 'Pay {1}'),
+        labelButton('Pay {1}', { class: 'primary', onclick: () => act({ type: 'choose', picks: ['yes'] }) }),
         h('button', { onclick: () => act({ type: 'choose', picks: ['no'] }) }, "Don't pay")));
   }
   const ordered = p.kind === 'order' || p.kind === 'scry';
@@ -285,10 +291,16 @@ function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTM
   });
   const n = ui.picks.length;
   return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': p.prompt },
-    h('p', { class: 'prompt' }, p.prompt),
+    head,
     h('div', { class: 'options' }, options),
     h('div', { class: 'row' },
       h('button', { class: 'primary', disabled: n < p.min || n > p.max, onclick: () => act({ type: 'choose', picks: [...ui.picks] }) }, 'Confirm')));
+}
+
+/** The choice sheet's heading: the card or trigger that is asking. */
+function choiceHead(s: GameState): HTMLElement | null {
+  const item = s.zones.stack.find((c) => c.id === s.resolving?.itemId);
+  return item ? h('div', { class: 'sheet-head' }, h('h2', {}, item.name)) : null;
 }
 
 function optionLabel(s: GameState, opt: string): string {

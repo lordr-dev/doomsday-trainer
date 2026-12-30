@@ -108,7 +108,7 @@ describe('playmat', () => {
     expect(names('hand')).toEqual(['Consider']);
     tapTile('hand', 'Consider');
     expect($('[data-zone="hand"] .tile').classList.contains('lifted')).toBe(true);
-    expect(($('.moves button.primary') as HTMLButtonElement).textContent).toBe('Cast ({U})');
+    expect(($('.moves button.primary') as HTMLButtonElement).dataset.label).toBe('Cast ({U})');
     button('More moves…').click();
     expect($('.moves').textContent).toContain('To graveyard');
   });
@@ -122,7 +122,8 @@ describe('playmat', () => {
     expect(names('stack')).toEqual(['Consider']);
     expect(banner()).toBe('Resolve Consider.');
     button('Resolve').click();
-    expect($('.choice .prompt').textContent).toContain('Street Wraith is on top');
+    expect(banner()).toContain('Street Wraith is on top');
+    expect($('.choice h2').textContent).toBe('Consider');
     confirm();
     expect(names('hand')).toEqual(['Street Wraith']);
     expect($('.deck .deck-count').textContent).toBe('3');
