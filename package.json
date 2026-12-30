@@ -12,12 +12,13 @@
     "build": "vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/smoke.mjs && node e2e/names.mjs && node e2e/play.mjs",
+    "e2e": "node e2e/smoke.mjs && node e2e/names.mjs && node e2e/play.mjs && node e2e/answers.mjs",
     "fetch-art": "node scripts/fetch-art-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "jsdom": "^31.0.1",
+    "playwright": "1.63.0",
     "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
