@@ -244,3 +244,17 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .pile li { display: list-item; }
 .card-image { display: block; width: 100%; max-width: 320px; margin: 0 auto 4px; border-radius: 4.5% / 3.5%; }
 .card-credit { text-align: center; color: var(--muted, #6b6860); margin: 0 0 8px; }
+
+/* Mana symbols in buttons and the banner: original round pips, one colour per mana. */
+.pips { display: inline-flex; gap: 2px; vertical-align: -0.2em; margin: 0 1px; }
+.pips .pip {
+  display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; padding: 0 .2em; border-radius: 999px;
+  font: 700 .74em/1 var(--mono); background: #ddd6c8; color: #1d1d1d; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18);
+}
+.pips .pip-u, .pips .pip-up { background: #2f6fb8; color: #fff; }
+.pips .pip-b, .pips .pip-bp { background: #34302c; color: #f3efe6; }
+.pips .pip-w, .pips .pip-wp { background: #f6f0d9; }
+.pips .pip-r, .pips .pip-rp { background: #c4472f; color: #fff; }
+.pips .pip-g, .pips .pip-gp { background: #3b8650; color: #fff; }
+/* A choice sheet covers the bottom of the table: leave room to scroll the hand up above it. */
+.drill.has-choice { padding-bottom: calc(76px + var(--choice-h, 45vh)); }

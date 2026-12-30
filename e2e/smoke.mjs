@@ -36,7 +36,8 @@ try {
 
   const fits = async (where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${where} overflows ${width}px`);
   const shot = async (name) => { await page.waitForTimeout(300); await page.screenshot({ path: join(shots, `${name}-${width}.png`), fullPage: true }); };
-  const button = (name, scope = page) => scope.getByRole('button', { name, exact: true });
+  // A label with mana codes is drawn as symbols and read out in words: match its plain label too.
+  const button = (name, scope = page) => scope.locator(`button[data-label="${name}"]`).or(scope.getByRole('button', { name, exact: true })).first();
   const coach = (name) => button(name, page.locator('.bar')).click();
   const banner = () => page.locator('.banner-text').textContent();
   /** Lift a card and play one of its moves (the primary move when no label is given). */
