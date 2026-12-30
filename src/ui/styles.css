@@ -258,3 +258,5 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .pips .pip-g, .pips .pip-gp { background: #3b8650; color: #fff; }
 /* A choice sheet covers the bottom of the table: leave room to scroll the hand up above it. */
 .drill.has-choice { padding-bottom: calc(76px + var(--choice-h, 45vh)); }
+/* The sheet doesn't repeat the instructions: keep the banner on screen while you scroll to the hand. */
+.drill.has-choice .banner { position: sticky; top: 8px; z-index: 5; box-shadow: 0 4px 14px rgb(0 0 0 / .3); }

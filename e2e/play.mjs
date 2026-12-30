@@ -5,6 +5,8 @@
 // - A win after "Add mana" is headed "Won, but not by the rules".
 // - The pile builder at 390x844, 360x844 and 360x640: Lock in is in view at 0/5 and 5/5,
 //   the last chip can be reached above it, and the full pile hides the pool.
+// - A choice sheet at 390x844 and 360x640: scrolled down to the hand, the banner (the
+//   instructions) is still on screen and covers neither the hand nor the sheet.
 // Fails on any console error.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -142,6 +144,30 @@ try {
     check(await inView(), at('Lock in out of view at 5/5'));
     await page.close();
   }
+
+  // A choice sheet: scroll down to the hand and the banner stays in view above it.
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    last = page;
+    page.on('pageerror', (e) => problems.push(`${width}x${height}: page error: ${e.message}`));
+    await page.route('https://cards.scryfall.io/**', (r) => r.abort());
+    const at = (msg) => `${width}x${height} choice sheet: ${msg}`;
+    await page.goto(pathToFileURL(file).href);
+    await page.getByRole('button', { name: 'All drills', exact: true }).click();
+    await page.locator('[data-scenario="s13"] .open').click();
+    await page.locator('.bar').getByRole('button', { name: 'Resolve Doomsday', exact: true }).click();
+    for (const nm of ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']) await page.locator(`.pool button[data-name="${nm}"]`).click();
+    await page.getByRole('button', { name: 'Lock in pile', exact: true }).click();
+    await page.locator('[data-zone="hand"] .tile[data-name="Ponder"]').click();
+    await page.locator('.moves button[data-label="Cast ({U})"]').click();
+    await page.locator('.bar').getByRole('button', { name: 'Resolve', exact: true }).click();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const [bn, hand, sheet] = await Promise.all(['.banner', '[data-zone="hand"]', '.choice'].map((s) => page.locator(s).boundingBox()));
+    check(bn && bn.y >= 0 && bn.y + bn.height <= height, at(`banner off screen ${JSON.stringify(bn)}`));
+    check(bn && hand && bn.y + bn.height <= hand.y + 1, at(`banner covers the hand ${JSON.stringify({ bn, hand })}`));
+    check(hand && sheet && hand.y + hand.height <= sheet.y + 1, at(`hand under the sheet ${JSON.stringify({ hand, sheet })}`));
+    await page.close();
+  }
 } catch (e) {
   problems.push(`crashed: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
   if (process.env.PLAY_SHOT && last) await last.screenshot({ path: process.env.PLAY_SHOT }).catch(() => {});
@@ -153,4 +179,4 @@ if (problems.length) {
   console.error(`play: ${problems.length} problem(s)\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640)');
+console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640; choice sheet at 390x844, 360x640)');
