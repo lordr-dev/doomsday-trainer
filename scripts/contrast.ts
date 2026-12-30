@@ -56,18 +56,13 @@ export function lowestTint(pixels: Uint8Array, tint: RGB, texts: RGB[], highligh
 }
 
 export interface Theme {
-  page: Record<'light' | 'dark', { bg: RGB; texts: Record<'ink' | 'muted' | 'accent', RGB> }>;
+  page: { bg: RGB; texts: Record<'ink' | 'muted' | 'accent', RGB> };
   mat: { felt: RGB; texts: Record<'felt-ink' | 'felt-muted' | 'felt-gold', RGB>; highlight: number };
   tints: { page: number; mat: number };
 }
 
 /** The colours and tints the background check needs, read from styles.css so the two can't drift apart. */
 export function readTheme(css: string): Theme {
-  const pair = (name: string): [RGB, RGB] => {
-    const m = new RegExp(`--${name}:\\s*light-dark\\((#[0-9a-f]{6}),\\s*(#[0-9a-f]{6})\\)`, 'i').exec(css);
-    if (!m) throw new Error(`styles.css: no light-dark --${name}`);
-    return [hex(m[1]!), hex(m[2]!)];
-  };
   const one = (name: string): RGB => {
     const m = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(css);
     if (!m) throw new Error(`styles.css: no --${name}`);
@@ -80,12 +75,8 @@ export function readTheme(css: string): Theme {
   };
   const lamp = /\.mat\s*\{[^}]*radial-gradient\([^;]*rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/.exec(css);
   if (!lamp) throw new Error('styles.css: no white highlight on .mat');
-  const side = (i: 0 | 1) => ({
-    bg: pair('bg')[i],
-    texts: { ink: pair('ink')[i], muted: pair('muted')[i], accent: pair('accent')[i] },
-  });
   return {
-    page: { light: side(0), dark: side(1) },
+    page: { bg: one('bg'), texts: { ink: one('ink'), muted: one('muted'), accent: one('accent') } },
     mat: { felt: one('felt'), texts: { 'felt-ink': one('felt-ink'), 'felt-muted': one('felt-muted'), 'felt-gold': one('felt-gold') }, highlight: Number(lamp[1]) },
     tints: { page: percent('art-tint-page'), mat: percent('art-tint-mat') },
   };

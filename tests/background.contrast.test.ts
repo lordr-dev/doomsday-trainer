@@ -22,15 +22,13 @@ describe.skipIf(!existsSync(FILE))('the Doomsday background stays readable', { t
   const report = (name: string, ratios: Record<string, number>, lowest: number | undefined) =>
     `${name}: ${Object.entries(ratios).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}; lowest passing tint: ${lowest === undefined ? 'none' : `${lowest}%`}`;
 
-  for (const mode of ['light', 'dark'] as const) {
-    test(`the pages (${mode} theme) at --art-tint-page`, async () => {
-      const px = await pixels();
-      const { bg, texts } = theme.page[mode];
-      const ratios = Object.fromEntries(Object.entries(texts).map(([k, c]) => [k, worstContrast(px, bg, theme.tints.page, c)]));
-      const ok = Object.values(ratios).every((r) => r >= AA);
-      expect(ok, report(`page ${mode}`, ratios, ok ? undefined : lowestTint(px, bg, Object.values(texts) as RGB[]))).toBe(true);
-    });
-  }
+  test('the pages at --art-tint-page', async () => {
+    const px = await pixels();
+    const { bg, texts } = theme.page;
+    const ratios = Object.fromEntries(Object.entries(texts).map(([k, c]) => [k, worstContrast(px, bg, theme.tints.page, c)]));
+    const ok = Object.values(ratios).every((r) => r >= AA);
+    expect(ok, report('page', ratios, ok ? undefined : lowestTint(px, bg, Object.values(texts) as RGB[]))).toBe(true);
+  });
 
   test('the table at --art-tint-mat, with and without its lamp highlight', async () => {
     const px = await pixels();

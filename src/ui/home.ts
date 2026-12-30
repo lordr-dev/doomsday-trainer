@@ -5,6 +5,7 @@ import type { Store } from '../storage';
 import type { App } from './app';
 import { h } from './dom';
 import { WIKI_LINKS } from './links';
+import { artFor } from '../cards/art';
 import { background } from '../cards/background';
 
 /** The first drill with no grade, then the first marked missed, else the first drill. */
@@ -12,6 +13,19 @@ export function nextDrill(store: Store, scenarios: readonly ScenarioTemplate[]):
   return scenarios.find((t) => !store.grade(t.id))
     ?? scenarios.find((t) => store.grade(t.id)?.grade === 'missed')
     ?? scenarios[0]!;
+}
+
+/** The cards a drill starts with, as small art, so you can see the spot before you open it. */
+function spotCards(t: ScenarioTemplate): HTMLElement {
+  const mini = (name: string, tapped = false) => {
+    const art = artFor(name);
+    const label = `${name}${tapped ? ', tapped' : ''}`;
+    return h('span', { class: `mini${tapped ? ' tapped' : ''}`, title: label }, art ? h('img', { src: art.art, alt: label }) : label);
+  };
+  const row = (label: string, cards: HTMLElement[]) => h('div', {}, h('dt', {}, label), h('dd', {}, cards.length ? cards : 'Empty'));
+  return h('dl', { class: 'spot-cards' },
+    row('In play', t.battlefield.map((c) => mini(c.name, c.tapped))),
+    row('Hand', t.hand.map((n) => mini(n))));
 }
 
 export function renderHome(root: HTMLElement, app: App): void {
@@ -25,6 +39,7 @@ export function renderHome(root: HTMLElement, app: App): void {
       h('p', { class: 'label' }, 'Next drill'),
       h('h2', {}, next.title),
       h('p', {}, next.brief),
+      spotCards(next),
       h('button', { class: 'primary big', onclick: () => app.startScenario(next) }, 'Start'))
     : h('section', { class: 'panel next-drill' },
       h('p', {}, 'None of the drills can be dealt from this list. Try a random spot, or change the deck.'));
@@ -33,21 +48,25 @@ export function renderHome(root: HTMLElement, app: App): void {
     h('header', { class: 'top' }, h('h1', {}, 'Doomsday Trainer'), h('p', { class: 'lede' }, 'Build the five-card pile. Play it out. Check it.')),
     h('main', { class: 'home' },
       nextCard,
-      h('p', { class: 'progress' }, `${done} of ${STARTER_SCENARIOS.length} done`),
-      h('div', { class: 'row home-links' },
-        h('button', { onclick: () => app.go('drills') }, 'All drills'),
-        h('button', { onclick: () => app.go('spot') }, 'Random spot'),
-      ),
-      h('details', { class: 'panel how' },
-        h('summary', {}, 'How a drill works'),
-        h('ol', {},
-          h('li', {}, 'Read the spot. The banner at the top of the table always says what to do next.'),
-          h('li', {}, 'Resolve Doomsday and build your five-card pile, top card first.'),
-          h('li', {}, 'Play it out: tap a card to see its moves. The opponent plays its interaction by fixed rules.'),
-          h('li', {}, 'Check: compare your pile with the reference answers and grade yourself.'),
+      h('div', { class: 'home-side' },
+        h('div', {},
+          h('p', { class: 'progress' }, `${done} of ${STARTER_SCENARIOS.length} done`),
+          h('div', { class: 'bar-15', 'aria-hidden': 'true' }, STARTER_SCENARIOS.map((t) => h('span', { class: store.grade(t.id)?.grade ?? '' })))),
+        h('div', { class: 'row home-links' },
+          h('button', { onclick: () => app.go('drills') }, 'All drills'),
+          h('button', { onclick: () => app.go('spot') }, 'Random spot'),
+        ),
+        h('p', { class: 'deck-line' }, 'Deck: ', h('strong', {}, app.list.name), ' ', h('button', { class: 'small', onclick: () => app.go('lists') }, 'Change')),
+        h('details', { class: 'panel how' },
+          h('summary', {}, 'How a drill works'),
+          h('ol', {},
+            h('li', {}, 'Read the spot. The banner at the top of the table always says what to do next.'),
+            h('li', {}, 'Resolve Doomsday and build your five-card pile, top card first.'),
+            h('li', {}, 'Play it out: tap a card to see its moves. The opponent plays its interaction by fixed rules.'),
+            h('li', {}, 'Check: compare your pile with the reference answers and grade yourself.'),
+          ),
         ),
       ),
-      h('p', { class: 'deck-line' }, 'Deck: ', h('strong', {}, app.list.name), ' ', h('button', { class: 'small', onclick: () => app.go('lists') }, 'Change')),
     ),
     footer(),
   );
