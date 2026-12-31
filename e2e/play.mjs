@@ -5,10 +5,11 @@
 // - A win after "Add mana" is headed "Won, but not by the rules".
 // - The pile builder at 390x844, 360x844 and 360x640: Lock in is in view at 0/5 and 5/5,
 //   the last chip can be reached above it, and the full pile hides the pool.
-// - A tapped card at 390x844 and 360x640 stays in view above its moves.
 // - The drill list at 390x844 and 360x640: each drill is one line, with its ⋯ on that line.
-// - A choice sheet at 390x844 and 360x640: scrolled down to the hand, the banner (the
-//   instructions) is still on screen and covers neither the hand nor the sheet.
+// - The board at 390x844 and 360x640: the page never scrolls, and the goal and the bar stay in view,
+//   with a crowded table too (which scrolls inside itself, life and storm still in view);
+//   every cost in the fanned hand shows, with 2 cards and with 7; a picked-up card and its moves fit;
+//   a choice's cards and Confirm fit, with the goal and the opponent still in view.
 // Fails on any console error.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -147,37 +148,102 @@ try {
     await page.close();
   }
 
-  // A choice sheet: scroll down to the hand and the banner stays in view above it.
+  // The board: the page never scrolls, and the goal, the hand and the bar are always in view.
   for (const [width, height] of [[390, 844], [360, 640]]) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     last = page;
     page.on('pageerror', (e) => problems.push(`${width}x${height}: page error: ${e.message}`));
     await page.route('https://cards.scryfall.io/**', (r) => r.abort());
-    const at = (msg) => `${width}x${height} choice sheet: ${msg}`;
-    await page.goto(pathToFileURL(file).href);
-    await page.getByRole('button', { name: 'All drills', exact: true }).click();
-    await page.locator('[data-scenario="s13"] .open').click();
-    await page.locator('.bar').getByRole('button', { name: 'Resolve Doomsday', exact: true }).click();
-    for (const nm of ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']) await page.locator(`.pool button[data-name="${nm}"]`).click();
-    await page.getByRole('button', { name: 'Lock in pile', exact: true }).click();
-    // The card you tap stays in view above its moves.
-    for (const nm of ['Flow State', 'Ponder']) {
-      const t = page.locator(`[data-zone="hand"] .tile[data-name="${nm}"]`);
-      await t.click();
+    const at = (msg) => `${width}x${height} board: ${msg}`;
+    const inside = async (sel) => {
+      const b = await page.locator(sel).first().boundingBox();
+      return b && b.x >= 0 && b.y >= 0 && b.x + b.width <= width + 1 && b.y + b.height <= height + 1;
+    };
+    const fits = async (when) => {
+      const sh = await page.evaluate(() => document.documentElement.scrollHeight);
+      check(sh <= height + 1, at(`${when}: the page scrolls (${sh}px)`));
+      for (const sel of ['.goal', '.bar']) check(await inside(sel), at(`${when}: ${sel} not in view`));
+    };
+    const settle = async () => {
       // Cards slide to their new places: the slide starts a frame after the tap.
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       await page.waitForFunction(() => document.getAnimations().length === 0);
-      const [tb, mb] = [await t.boundingBox(), await page.locator('.moves').boundingBox()];
-      check(tb && mb && tb.y >= 0 && tb.y + tb.height <= mb.y + 1, at(`tapped ${nm} under its moves ${JSON.stringify({ tb, mb })}`));
-      if (nm !== 'Ponder') await page.locator('.moves button[aria-label="Close"]').click();
-    }
-    await page.locator('.moves button[data-label="Cast ({U})"]').click();
+    };
+    await page.goto(pathToFileURL(file).href);
+    await page.getByRole('button', { name: 'All drills', exact: true }).click();
+    await page.locator('[data-scenario="s13"] .open').click();
+    await fits('before Doomsday');
+    await page.locator('.bar').getByRole('button', { name: 'Resolve Doomsday', exact: true }).click();
+    for (const nm of ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']) await page.locator(`.pool button[data-name="${nm}"]`).click();
+    await page.getByRole('button', { name: 'Lock in pile', exact: true }).click();
+    await settle();
+    await fits('after lock-in');
+    check(await inside('.hand'), at('after lock-in: the hand not in view'));
+
+    // A picked-up card shows big, with its main move in the bar; all of it fits.
+    await page.locator('[data-zone="hand"] .tile[data-name="Ponder"]').click();
+    await settle();
+    const sh = await page.evaluate(() => document.documentElement.scrollHeight);
+    check(sh <= height + 1, at(`Ponder picked up: the page scrolls (${sh}px)`));
+    for (const sel of ['.goal', '.big-card', '.move-bar button.primary', '.move-bar']) check(await inside(sel), at(`Ponder picked up: ${sel} not in view`));
+    check(await page.locator('.move-bar button.primary').getAttribute('data-label') === 'Cast ({U})', at('Ponder picked up: the main move is not Cast ({U})'));
+    await page.locator('.move-bar').getByRole('button', { name: 'Put it back', exact: true }).click();
+
+    // A choice keeps the goal and the opponent in view, and all of its cards and Confirm fit.
+    await page.locator('[data-zone="hand"] .tile[data-name="Ponder"]').click();
+    await page.locator('.move-bar button.primary').click();
     await page.locator('.bar').getByRole('button', { name: 'Resolve', exact: true }).click();
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const [bn, hand, sheet] = await Promise.all(['.banner', '[data-zone="hand"]', '.choice'].map((s) => page.locator(s).boundingBox()));
-    check(bn && bn.y >= 0 && bn.y + bn.height <= height, at(`banner off screen ${JSON.stringify(bn)}`));
-    check(bn && hand && bn.y + bn.height <= hand.y + 1, at(`banner covers the hand ${JSON.stringify({ bn, hand })}`));
-    check(hand && sheet && hand.y + hand.height <= sheet.y + 1, at(`hand under the sheet ${JSON.stringify({ hand, sheet })}`));
+    await settle();
+    const sh2 = await page.evaluate(() => document.documentElement.scrollHeight);
+    check(sh2 <= height + 1, at(`Ponder's choice: the page scrolls (${sh2}px)`));
+    check(await page.locator('.choice .options .tile').count() === 3, at("Ponder's choice: not three cards"));
+    for (const sel of ['.goal', '.opp', '.choice .options .tile:nth-child(1)', '.choice .options .tile:nth-child(3)', '.choice .options [data-opt="shuffle"]']) {
+      check(await inside(sel), at(`Ponder's choice: ${sel} not in view`));
+    }
+    check(await inside('.choice button.primary'), at("Ponder's choice: Confirm not in view"));
+    for (let k = 0; k < 2; k++) await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await settle();
+
+    // A crowded table scrolls inside itself; your life and storm stay in view.
+    for (const nm of ['Ponder', 'Flow State']) {
+      await page.locator(`[data-zone="hand"] .tile[data-name="${nm}"]`).click();
+      await page.locator('.moves').getByRole('button', { name: 'More moves…', exact: true }).click();
+      await page.locator('.moves').getByRole('button', { name: 'To battlefield', exact: true }).click();
+    }
+    await settle();
+    await fits('with 7 permanents');
+    check(await inside('.stats'), at('with 7 permanents: life and storm not in view'));
+
+    // Every cost in a fanned hand shows: nothing covers it.
+    const costsShow = async (when) => {
+      const hidden = await page.evaluate(() => [...document.querySelectorAll('.hand .tile')].flatMap((t) => {
+        const c = t.querySelector('.cost');
+        if (!c) return [];
+        const r = c.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return top && t.contains(top) ? [] : [t.dataset.name];
+      }));
+      check(hidden.length === 0, at(`${when}: costs covered on ${hidden.join(', ')}`));
+    };
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await settle();
+    await costsShow('s13');
+    // Seven cards: five more moved to hand from the library by hand, before Doomsday.
+    await page.locator('.board-head .back').click();
+    await page.locator('[data-scenario="s13"] .open').click();
+    for (const nm of ['Brainstorm', 'Consider', 'Daze', 'Force of Will', 'Street Wraith']) {
+      await page.locator('.deck').click();
+      await page.getByRole('button', { name: new RegExp(`^${nm} ×`) }).click();
+      const toHand = page.locator('.moves').getByRole('button', { name: 'To hand', exact: true });
+      if (!(await toHand.count())) await page.locator('.moves').getByRole('button', { name: 'More moves…', exact: true }).click();
+      await toHand.click();
+    }
+    await settle();
+    const n = await page.locator('.hand .tile').count();
+    check(n === 7, at(`${n} cards in hand, not 7`));
+    await fits('with 7 cards in hand');
+    await costsShow('7 cards');
     await page.close();
   }
 
@@ -213,4 +279,4 @@ if (problems.length) {
   console.error(`play: ${problems.length} problem(s)\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640; choice sheet at 390x844, 360x640; drill list)');
+console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640; board at 390x844, 360x640; drill list)');

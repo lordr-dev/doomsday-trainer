@@ -12,7 +12,7 @@ let store: Store;
 const ORACLE = "Thassa's Oracle";
 const $ = (sel: string) => one(root, sel);
 const button = (text: string) => buttonIn(root, text);
-const banner = () => $('.banner').textContent ?? '';
+const banner = () => $('.banner-text').textContent ?? '';
 const tapTile = (zone: string, name: string) => {
   const t = all(root, `[data-zone="${zone}"] .tile`).find((x) => x.dataset.name === name);
   if (!t) throw new Error(`no ${name} in ${zone}`);

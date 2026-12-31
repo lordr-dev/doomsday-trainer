@@ -1,4 +1,5 @@
 import { canPassTurn, type Action } from '../actions';
+import { artFor } from '../cards/art';
 import { findCard } from '../cards/index';
 import type { ManaColor } from '../cards/types';
 import { anywayMoves, coach, mainMoves, triggerDevotion, type CoachButton, type Move } from '../engine/coach';
@@ -8,7 +9,7 @@ import { applyAction, resetHistory, undo, type History } from '../history';
 import { INTERACTIONS } from '../interactions';
 import { findInstance, MANA_COLORS, type CardInstance, type GameState, type InteractionId, type Zone } from '../state';
 import type { App, DrillSession } from './app';
-import { openCardSheet } from './cardSheet';
+import { manaCost, openCardSheet, typeLine } from './cardSheet';
 import { checkView } from './checkView';
 import { h, openSheet } from './dom';
 import { renderPileBuilder } from './pileBuilder';
@@ -110,58 +111,99 @@ export function renderDrill(root: HTMLElement, app: App): void {
     onclick: () => zoneSheet(label, s.zones[z], tileFor),
   }, `${label} ${s.zones[z].length}`);
 
+  const choosing = !!s.pending && s.pending.kind !== 'pile';
+  const undoButton = () => h('button', {
+    class: 'undo icon-btn', 'aria-label': 'Undo', 'data-label': 'Undo', disabled: d.history.past.length === 0,
+    onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); },
+  }, icon(UNDO));
+  const top = s.zones.stack[s.zones.stack.length - 1];
+  const overlay = s.pending?.kind === 'pile' ? 'has-pile' : s.pending ? 'has-choice' : '';
+  const stat = (key: string, value: number, label: string) => h('div', { class: 'stat' },
+    h('span', { class: 'stat-value', 'data-stat': key }, String(value)), h('span', { class: 'stat-label' }, label));
+
   root.append(
-    header(app, d),
-    h('main', { class: `drill mat${s.pending?.kind === 'pile' ? ' has-pile' : s.pending ? ' has-choice has-sheet' : ui.lifted ? ' has-sheet' : ''}` },
-      h('section', { class: 'banner', role: 'status' }, h('p', { class: 'banner-text' }, withPips(banner.text))),
-      ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null,
+    h('main', { class: `drill board${overlay ? ` ${overlay}` : ''}` },
+      boardHead(app, d, s, moreMenu(s, d, act, () => { d.history = resetHistory(d.history); ui = fresh(d); rerender(); }, () => { ui.checking = true; rerender(); })),
+      h('section', { class: `goal banner${top?.kind === 'opponent' ? ' opp-event' : ''}`, role: 'status' },
+        s.pileLocked && !s.outcome ? h('div', { class: 'goal-stats', 'aria-hidden': 'true' },
+          stat('library', lib.length, 'Library'), icon(ARROW), stat('devotion', triggerDevotion(s, extra), 'Devotion')) : null,
+        h('div', { class: 'goal-text' },
+          h('p', { class: 'banner-text' }, withPips(banner.text)),
+          ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null)),
       oppArea(s, justLogged(d.history)),
-      h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
-        s.zones.stack.length ? [...s.zones.stack].reverse().map(tileFor) : h('p', { class: 'empty' }, 'Stack empty')),
-      h('div', { class: 'table-row' },
-        h('section', { class: 'zone', 'data-zone': 'battlefield' }, s.zones.battlefield.map(tileFor)),
-        h('button', {
-          class: 'deck', 'data-zone': 'library', 'aria-label': `Library, ${lib.length} cards`,
-          onclick: () => (s.pileLocked ? zoneSheet('Your pile, top first', lib, tileFor) : searchLibrary(s, (c) => lift(c.id))),
-        },
-        h('span', { class: 'deck-count' }, String(lib.length)),
-        h('span', { class: 'deck-label' }, s.pileLocked ? 'pile' : 'library'),
-        oracleSeen ? h('span', { class: 'devotion' }, `devotion ${triggerDevotion(s, extra)}`) : null),
-      ),
-      h('div', { class: 'piles' }, piles('graveyard', 'Graveyard'), piles('exile', 'Exile')),
-      h('div', { class: 'stats' },
-        h('span', { class: 'counter', 'data-field': 'life' }, 'Life ', h('span', { class: 'value' }, String(s.life))),
-        h('span', { class: 'counter', 'data-field': 'storm' }, 'Storm ', h('span', { class: 'value' }, String(s.storm))),
-        MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => h('span', { class: `pool-chip pip-${c.toLowerCase()}`, 'data-field': `mana-${c}` }, `${c} ${s.mana[c]}`)),
-      ),
-      h('section', { class: 'zone hand', 'data-zone': 'hand' },
-        s.zones.hand.length ? s.zones.hand.map(tileFor) : h('p', { class: 'empty' }, 'Hand empty')),
-      h('div', { class: 'bar' },
-        h('button', { class: 'undo', disabled: d.history.past.length === 0, onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); } }, 'Undo'),
+      h('section', { class: 'table' },
+        h('div', { class: 'table-scroll' },
+          h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
+            // Top first, drawn in front of the rest.
+            s.zones.stack.length ? [...s.zones.stack].reverse().map((c, i) => withClass(tileFor(c), i === 0 ? 'top' : '')) : h('p', { class: 'empty' }, 'Stack is empty')),
+          h('div', { class: 'table-row' },
+            h('section', { class: 'zone', 'data-zone': 'battlefield' }, s.zones.battlefield.map(tileFor)),
+            h('div', { class: 'deck-col' },
+              h('button', {
+                class: 'deck', 'data-zone': 'library', 'aria-label': `Library, ${lib.length} cards`,
+                onclick: () => (s.pileLocked ? zoneSheet('Your pile, top first', lib, tileFor) : searchLibrary(s, (c) => lift(c.id))),
+              },
+              h('span', { class: 'deck-count' }, String(lib.length)),
+              h('span', { class: 'deck-label' }, s.pileLocked ? 'pile' : 'library')),
+              piles('graveyard', 'Graveyard'), piles('exile', 'Exile')))),
+        // Outside the scrolling part: your life and storm stay in view however full the table gets.
+        h('div', { class: 'stats' },
+          h('span', { class: 'counter', 'data-field': 'life' }, 'Life ', h('span', { class: 'value' }, String(s.life))),
+          h('span', { class: 'counter', 'data-field': 'storm' }, 'Storm ', h('span', { class: 'value' }, String(s.storm))),
+          MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => h('span', { class: `pool-chip pip-${c.toLowerCase()}`, 'data-field': `mana-${c}` }, `${c} ${s.mana[c]}`)))),
+      h('section', { class: `zone hand${s.zones.hand.length >= 6 ? ' tight' : ''}`, 'data-zone': 'hand', style: `--n: ${s.zones.hand.length}` },
+        s.zones.hand.length ? s.zones.hand.map((c, i) => withVar(tileFor(c), '--i', i)) : h('p', { class: 'empty' }, 'Hand empty')),
+      // A choice brings its own Undo and main button in the bar's place.
+      choosing ? null : h('div', { class: 'bar' },
+        undoButton(),
         banner.button ? coachButton(banner.button)
           : s.pileLocked && !s.pending ? h('button', { class: 'coach-btn check-btn', onclick: () => { ui.checking = true; rerender(); } }, 'Check')
           : null,
-        moreMenu(s, d, act, () => { d.history = resetHistory(d.history); ui = fresh(d); rerender(); }, () => { ui.checking = true; rerender(); }),
       ),
-      s.pending ? choiceSheet(s, app, act) : null,
+      s.pending ? choiceSheet(s, app, act, undoButton()) : null,
       ui.lifted && !s.pending ? movesSheet(s, ui.lifted, app, act, playMove, rerender) : null,
     ),
   );
-  // The pile builder covers the table: keep the keyboard and screen readers off what's under it.
-  if (s.pending?.kind === 'pile') {
-    for (const el of root.querySelectorAll('header.top, .opp, .stack-zone, .table-row, .piles, .stats, .hand')) el.setAttribute('inert', '');
-    return;
-  }
-  // Room below the table as tall as the bottom sheet, so the hand can scroll up above it.
-  const sheet = root.querySelector<HTMLElement>('.sheet-inline');
-  const main = root.querySelector<HTMLElement>('.drill');
-  if (!sheet || !main || !sheet.offsetHeight) return;
-  main.style.setProperty('--sheet-h', `${sheet.offsetHeight}px`);
-  // The card you tapped stays in view above its moves.
-  const lifted = root.querySelector<HTMLElement>('.tile.lifted');
-  if (!lifted || s.pending) return;
-  const under = lifted.getBoundingClientRect().bottom - (sheet.getBoundingClientRect().top - 8);
-  if (under > 0) window.scrollBy(0, under);
+  // An overlay covers part of the board: keep the keyboard and screen readers off what's under it.
+  const covered = s.pending?.kind === 'pile' ? '.goal, .opp, .table, .hand'
+    : s.pending?.kind === 'yesno' ? ''
+    : s.pending ? '.table, .hand'
+    : root.querySelector('.moves') ? '.opp, .table, .hand, .bar' : '';
+  if (covered) for (const el of root.querySelectorAll(covered)) el.setAttribute('inert', '');
+}
+
+const ARROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
+const UNDO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>';
+const MORE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+const BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>';
+
+/** A fixed icon, drawn from our own markup; hidden from screen readers (its button has the label). */
+function icon(svg: string): HTMLElement {
+  const el = h('span', { class: 'icon', 'aria-hidden': 'true' });
+  el.innerHTML = svg;
+  return el;
+}
+
+function withClass(el: HTMLElement, cls: string): HTMLElement {
+  if (cls) el.classList.add(cls);
+  return el;
+}
+
+function withVar(el: HTMLElement, name: string, value: number): HTMLElement {
+  el.style.setProperty(name, String(value));
+  return el;
+}
+
+/** Whose turn and which step, as the header's second line. */
+export function stepLabel(s: GameState): string {
+  return s.step === 'oppEnd' ? 'Their turn · end step' : 'Your turn · main phase';
+}
+
+function boardHead(app: App, d: DrillSession, s: GameState, more: HTMLElement): HTMLElement {
+  return h('header', { class: 'board-head' },
+    h('button', { class: 'icon-btn back', 'aria-label': 'Back to drills', onclick: () => app.go('drills') }, icon(BACK)),
+    h('div', { class: 'board-title' }, h('h1', {}, d.title), h('p', { class: 'step' }, stepLabel(s))),
+    more);
 }
 
 function header(app: App, d: DrillSession): HTMLElement {
@@ -181,7 +223,10 @@ function oppArea(s: GameState, last: string | undefined): HTMLElement {
   const chips = s.oppHand.length
     ? s.oppHand.map((i) => h('span', { class: 'opp-chip', title: INTERACTIONS[i].text }, h('strong', {}, INTERACTIONS[i].label), ' ', h('span', { class: 'hint small' }, INTERACTIONS[i].text)))
     : [h('span', { class: 'opp-chip none' }, h('strong', {}, s.interaction.includes('none') || !s.interaction.length ? INTERACTIONS.none.label : 'Their hand is empty'))];
-  return h('section', { class: 'opp' }, h('div', { class: 'opp-hand' }, chips), last ? h('p', { class: 'log-line' }, last) : null);
+  return h('section', { class: 'opp' },
+    h('div', { class: 'opp-row' }, h('span', { class: 'opp-badge', 'aria-hidden': 'true' }, 'OP'), h('span', { class: 'opp-name' }, 'Opponent'),
+      s.oppHand.length ? h('span', { class: 'opp-holding' }, 'Holding') : null, h('div', { class: 'opp-hand' }, chips)),
+    last ? h('p', { class: 'log-line' }, last) : null);
 }
 
 function moreMenu(s: GameState, d: DrillSession, act: (...a: Action[]) => void, reset: () => void, check: () => void): HTMLElement {
@@ -190,7 +235,7 @@ function moreMenu(s: GameState, d: DrillSession, act: (...a: Action[]) => void, 
     h('button', { class: 'small', 'aria-label': `${label} minus one`, onclick: () => act({ type: 'counter', field, delta: -1 }) }, '−'),
     h('button', { class: 'small', 'aria-label': `${label} plus one`, onclick: () => act({ type: 'counter', field, delta: 1 }) }, '+'));
   return h('details', { class: 'more-menu' },
-    h('summary', {}, 'More'),
+    h('summary', { 'aria-label': 'More' }, icon(MORE)),
     h('div', { class: 'more-body' },
       h('p', { class: 'brief' }, d.brief),
       s.notes.length ? h('ul', { class: 'notes' }, s.notes.map((n) => h('li', {}, n))) : null,
@@ -220,17 +265,22 @@ function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) =>
   const anyway = zone === 'stack' ? [] : anywayMoves(s, id, extra);
 
   const asking = ui.asking !== undefined ? moves[ui.asking] : undefined;
+  const close = () => { ui.lifted = undefined; ui.asking = undefined; ui.moreMoves = false; rerender(); };
+  const putBack = h('button', { class: 'put-back', onclick: close }, 'Put it back');
+  const choose = (m: Move, i: number) => { if (m.needs) { ui.asking = i; rerender(); } else playMove(m); };
+  // The main move goes in the bar at the bottom, where the gold button always is; the rest go under the card.
+  const main = asking ? undefined : moves.find((m) => m.primary);
   let body: (HTMLElement | null)[];
   if (asking) {
     body = [h('p', { class: 'hint' }, askPrompt(asking)), h('div', { class: 'ask-options' }, askOptions(s, card, asking, app).map(([label, patch]) =>
       labelButton(label, { onclick: () => playMove({ ...asking, action: { ...asking.action, ...patch } as Action }) })))];
   } else {
-    body = moves.map((m, i) => h('div', { class: 'move' },
-      labelButton(m.label, {
-        class: m.primary ? 'primary big' : '',
-        onclick: () => { if (m.needs) { ui.asking = i; rerender(); } else playMove(m); },
-      }),
-      m.warn ? h('p', { class: 'warn small' }, withPips(m.warn)) : null));
+    body = [
+      main?.warn ? h('p', { class: 'warn small' }, withPips(main.warn)) : null,
+      ...moves.map((m, i) => m === main ? null : h('div', { class: 'move' },
+        labelButton(m.label, { onclick: () => choose(m, i) }),
+        m.warn ? h('p', { class: 'warn small' }, withPips(m.warn)) : null)),
+    ];
     if (!moves.length) {
       body.push(h('p', { class: 'hint' }, zone === 'stack' ? 'Only the top of the stack can resolve.'
         : anyway[0] ? withPips(`Can't cast it now: ${anyway[0].warn}`) : 'No game move for this card right now.'));
@@ -243,14 +293,27 @@ function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) =>
     body.push(
       ui.moreMoves
         ? h('div', { class: 'more-moves' }, zoneMoves)
-        : h('button', { class: 'small', onclick: () => { ui.moreMoves = true; rerender(); } }, 'More moves…'),
-      h('button', { class: 'small', onclick: () => openCardSheet(card.name, { extra }) }, 'Card text'),
+        : h('div', { class: 'card-links' },
+          h('button', { class: 'small', onclick: () => { ui.moreMoves = true; rerender(); } }, 'More moves…'),
+          h('button', { class: 'small', onclick: () => openCardSheet(card.name, { extra }) }, 'Card text')),
     );
   }
   return h('section', { class: 'sheet-inline moves', role: 'dialog', 'aria-label': `${card.name}: moves` },
-    h('div', { class: 'sheet-head' }, h('h2', {}, card.name),
-      h('button', { class: 'icon', 'aria-label': 'Close', onclick: () => { ui.lifted = undefined; ui.asking = undefined; rerender(); } }, '✕')),
-    body);
+    bigCard(card, extra),
+    h('div', { class: 'move-list' }, body),
+    h('div', { class: 'move-bar' }, putBack,
+      main ? labelButton(main.label, { class: 'primary big', onclick: () => choose(main, moves.indexOf(main)) }) : null));
+}
+
+/** A card shown large: its art, name and cost, type line and rules text. */
+function bigCard(card: CardInstance, extra: App['extra']): HTMLElement {
+  const def = findCard(card.name, extra);
+  const art = artFor(card.name);
+  return h('article', { class: `big-card${card.kind === 'opponent' ? ' opp-item' : ''}` },
+    art ? h('img', { class: 'big-art', src: art.art, alt: '' }) : null,
+    h('div', { class: 'big-title pips' }, h('h2', {}, card.name), def?.cost ? manaCost(def.cost) : null),
+    def ? h('p', { class: 'big-type' }, typeLine(def)) : null,
+    def?.text ? h('p', { class: 'card-text' }, def.text) : null);
 }
 
 function askPrompt(m: Move): string {
@@ -273,13 +336,12 @@ function askOptions(s: GameState, card: CardInstance, m: Move, app: App): [strin
 const label = (c: CardInstance) => `${c.name}${c.tapped ? ' (tapped)' : ''}`;
 
 /** A pending choice: it can't be dismissed, only answered (or undone). */
-function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTMLElement {
+function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void, undoBtn: HTMLElement): HTMLElement {
   const p = s.pending!;
   const rerender = () => app.render();
   if (p.kind === 'pile') {
     const host = h('div', {});
     renderPileBuilder(host, s, (ids) => { ui.pilePicked = []; act({ type: 'choose', picks: ids }); }, ui.pilePicked, app.extra, {
-      onBack: () => app.go('drills'),
       hints: app.store.drawHints(),
       setHints: (on) => app.store.setDrawHints(on),
     });
@@ -287,34 +349,51 @@ function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTM
   }
   const head = choiceHead(s);
   if (p.kind === 'yesno') {
-    return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': p.prompt },
+    // In the bar's place: the hand stays in view and usable.
+    return h('section', { class: 'sheet-inline choice choice-bar', role: 'dialog', 'aria-label': p.prompt },
       head,
       h('div', { class: 'row' },
-        labelButton('Pay {1}', { class: 'primary', onclick: () => act({ type: 'choose', picks: ['yes'] }) }),
-        h('button', { onclick: () => act({ type: 'choose', picks: ['no'] }) }, "Don't pay")));
+        undoBtn,
+        h('button', { onclick: () => act({ type: 'choose', picks: ['no'] }) }, "Don't pay"),
+        labelButton('Pay {1}', { class: 'primary', onclick: () => act({ type: 'choose', picks: ['yes'] }) })));
   }
   const ordered = p.kind === 'order' || p.kind === 'scry';
   const options = p.options.map((opt) => {
     const at = ui.picks.indexOf(opt);
-    return h('button', {
-      class: `option${at >= 0 ? ' on' : ''}`, 'data-opt': opt, 'aria-pressed': String(at >= 0),
-      onclick: () => {
-        if (at >= 0) ui.picks.splice(at, 1);
-        else if (opt === 'shuffle') ui.picks = ['shuffle'];
-        else {
-          ui.picks = ui.picks.filter((x) => x !== 'shuffle');
-          if (p.max === 1) ui.picks = [];
-          ui.picks.push(opt);
-        }
-        rerender();
-      },
-    }, ordered && at >= 0 && opt !== 'shuffle' ? h('span', { class: 'order-num' }, String(at + 1)) : null, optionLabel(s, opt));
+    const onclick = () => {
+      if (at >= 0) ui.picks.splice(at, 1);
+      else if (opt === 'shuffle') ui.picks = ['shuffle'];
+      else {
+        ui.picks = ui.picks.filter((x) => x !== 'shuffle');
+        if (p.max === 1) ui.picks = [];
+        ui.picks.push(opt);
+      }
+      rerender();
+    };
+    const badge = ordered && at >= 0 && opt !== 'shuffle' ? h('span', { class: 'order-num' }, String(at + 1)) : null;
+    const found = findInstance(s, opt);
+    if (!found) {
+      return h('button', { class: `option${at >= 0 ? ' on' : ''}`, 'data-opt': opt, 'aria-pressed': String(at >= 0), onclick }, badge, optionLabel(s, opt));
+    }
+    // A card is shown as a card. No data-id: it isn't where the card is, so it mustn't slide like it.
+    const el = tile(found.card, { onTap: onclick, extra: app.extra });
+    el.removeAttribute('data-id');
+    el.classList.add('option');
+    if (at >= 0) el.classList.add('on');
+    el.dataset.opt = opt;
+    el.dataset.label = found.card.name;
+    el.setAttribute('aria-pressed', String(at >= 0));
+    if (badge) el.append(badge);
+    return el;
   });
   const n = ui.picks.length;
-  return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': p.prompt },
+  const short = p.min - n;
+  return h('section', { class: 'sheet-inline choice choice-over', role: 'dialog', 'aria-label': p.prompt },
     head,
     h('div', { class: 'options' }, options),
+    short > 0 ? h('p', { class: 'hint choice-count' }, `Tap ${short} more`) : null,
     h('div', { class: 'row' },
+      undoBtn,
       h('button', { class: 'primary', disabled: n < p.min || n > p.max, onclick: () => act({ type: 'choose', picks: [...ui.picks] }) }, 'Confirm')));
 }
 

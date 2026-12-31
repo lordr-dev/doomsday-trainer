@@ -44,7 +44,7 @@ try {
   const play = async (name, label, zone = 'hand') => {
     await page.locator(`[data-zone="${zone}"] .tile[data-name="${name}"]`).first().click();
     const sheet = page.locator('.moves');
-    await (label ? button(label, sheet) : sheet.locator('.move button.primary').first()).click();
+    await (label ? button(label, sheet) : sheet.locator('button.primary').first()).click();
   };
   const openDrill = async (id) => {
     await page.goto(pathToFileURL(page_).href);
@@ -77,7 +77,7 @@ try {
   const panel = await page.locator('.sheet h2').textContent();
   check(panel === 'Consider', `card panel title: "${panel}"`);
   await page.keyboard.press('Escape');
-  await button('Close', page.locator('.moves')).click();
+  await button('Put it back', page.locator('.moves')).click();
   const arts = await page.locator('.has-art img.tile-art').evaluateAll((imgs) => imgs.map((i) => i.getAttribute('src') ?? ''));
   check(arts.every((src) => src.startsWith('data:image/webp')), 'a tile\'s art is not a packed WebP');
   await play('Consider');

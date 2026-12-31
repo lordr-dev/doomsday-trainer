@@ -27,7 +27,7 @@ function lock(id: string, pile: string[]) {
 
 beforeEach(() => ({ root, store } = freshDom()));
 
-test('the pile box shows the devotion the banner uses, with the Oracle in hand and on the stack', () => {
+test('the goal panel shows the devotion the banner uses, with the Oracle in hand and on the stack', () => {
   lock('s07', ['Consider', 'Street Wraith', ORACLE, 'Force of Will', 'Ponder']);
   button('Pass the turn').click();
   button('Start my turn').click();
@@ -38,10 +38,10 @@ test('the pile box shows the devotion the banner uses, with the Oracle in hand a
   tapTile('hand', 'Street Wraith');
   move('Cycle (2 life)');
   button('Resolve').click();
-  expect($('.deck .devotion').textContent).toBe('devotion 2');
+  expect($('.goal [data-stat="devotion"]').textContent).toBe('2');
   tapTile('hand', ORACLE);
   move('Cast ({U}{U})');
-  expect($('.deck .devotion').textContent).toBe('devotion 2');
+  expect($('.goal [data-stat="devotion"]').textContent).toBe('2');
 });
 
 test('the line under their hand shows only what just happened', () => {

@@ -11,7 +11,7 @@ const ORACLE = "Thassa's Oracle";
 const $ = (sel: string) => one(root, sel);
 const $$ = (sel: string) => all(root, sel);
 const button = (text: string) => buttonIn(root, text);
-const banner = () => $('.banner').textContent ?? '';
+const banner = () => $('.banner-text').textContent ?? '';
 const life = () => $('.counter[data-field="life"] .value').textContent;
 const names = (zone: string) => $$(`[data-zone="${zone}"] .tile`).map((t) => t.dataset.name);
 const tapTile = (zone: string, name: string) => {
@@ -110,11 +110,12 @@ describe('playmat', () => {
   test('while the pile builder covers the table, the table is inert; Undo and More are not', () => {
     openScenario('s01');
     button('Resolve Doomsday').click();
-    expect($('.table-row').hasAttribute('inert')).toBe(true);
-    expect($('header.top').hasAttribute('inert')).toBe(true);
+    expect($('.table').hasAttribute('inert')).toBe(true);
+    expect($('.hand').hasAttribute('inert')).toBe(true);
     expect($('.bar').closest('[inert]')).toBeNull();
+    expect($('.more-menu').closest('[inert]')).toBeNull();
     button('Undo').click();
-    expect($('.table-row').hasAttribute('inert')).toBe(false);
+    expect($('.table').hasAttribute('inert')).toBe(false);
   });
 
   test('a name runs out once every copy is in the pile', () => {
@@ -167,7 +168,7 @@ describe('playmat', () => {
     move('Cast ({U}{U})');
     button('Resolve').click();
     expect(names('stack')).toEqual([`${ORACLE} trigger`]);
-    expect($('.deck .devotion').textContent).toBe('devotion 2');
+    expect($('.goal [data-stat="devotion"]').textContent).toBe('2');
     button('Resolve').click();
     expect(banner()).toBe('You won.');
     button('Check').click();
@@ -249,7 +250,7 @@ describe('playmat', () => {
     ($('.more-menu button[aria-label="Life minus one"]') as HTMLButtonElement).click();
     button('Resolve Doomsday').click();
     expect(scrolls).toBe(afterOpen);
-    button('← Drills').click();
+    ($('.board-head .back') as HTMLButtonElement).click();
     expect(scrolls).toBe(afterOpen + 1);
   });
 

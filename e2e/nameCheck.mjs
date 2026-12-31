@@ -3,6 +3,14 @@
 export function brokenNames() {
   const found = [];
   for (const t of document.querySelectorAll('.tile')) {
+    // A card in the fanned hand is turned a little: measure it straight, or its letters sit at different heights.
+    const turned = t.style.rotate;
+    t.style.rotate = 'none';
+    try { measure(t); } finally { t.style.rotate = turned; }
+  }
+  return found;
+
+  function measure(t) {
     const el = t.querySelector('.tile-name');
     const text = el.firstChild;
     const where = `${t.dataset.name}${t.classList.contains('tapped') ? ' (tapped)' : ''}`;
@@ -23,5 +31,4 @@ export function brokenNames() {
     const bar = el.getBoundingClientRect();
     if (bar.top < t.getBoundingClientRect().top) found.push(`${where}: name taller than the tile`);
   }
-  return found;
 }
