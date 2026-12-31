@@ -3,7 +3,7 @@ import type { ReferenceAnswer } from '../scenarios/types';
 // A flag lives in one browser. This turns it into text the author can receive:
 // a prefilled GitHub issue, or a report to copy into any chat.
 
-export const ISSUES_URL = 'https://github.com/rajprasad19/doomsday-trainer/issues/new';
+export const ISSUES_URL = 'https://github.com/lordr-dev/doomsday-trainer/issues/new';
 
 export interface FlagReport { title: string; body: string }
 

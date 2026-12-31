@@ -98,7 +98,7 @@ test('fetchArt asks Scryfall in batches, politely, takes the oldest printing, an
     expect(c.headers.Accept).toBe('application/json');
   }
   expect(api[1]!.method).toBe('GET');
-  expect(USER_AGENT).toBe('DoomsdayTrainer/0.1 (+https://github.com/rajprasad19/doomsday-trainer)');
+  expect(USER_AGENT).toBe('DoomsdayTrainer/0.1 (+https://github.com/lordr-dev/doomsday-trainer)');
   // One wait before every request after the first: 500 ms before an API call (Scryfall allows 2 a second), 100 ms before an image.
   expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([500, 100, 100, 500]);
 });

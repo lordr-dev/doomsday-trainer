@@ -4,7 +4,7 @@ A practice tool for **Legacy Doomsday**. Pick or paste a decklist, take one of t
 hand-written drills or deal a random spot, build the five-card Doomsday pile, play
 the turn out on a playmat against a rules-driven opponent, and compare your pile with reference answers.
 
-**Play it:** https://rajprasad19.github.io/doomsday-trainer/ (rebuilt from `main` on every push).
+**Play it:** https://lordr-dev.github.io/doomsday-trainer/ (rebuilt from `main` on every push).
 Your grades, flags, lists and drills are saved in your own browser only. Or build it and open `dist/index.html` from disk.
 
 ## Found a wrong answer?

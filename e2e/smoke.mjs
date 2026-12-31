@@ -98,7 +98,7 @@ try {
   await page.locator('textarea.flag-note').fill('Step 3 should be Ponder');
   await button('Save flag').click();
   const report = await page.locator('.report a').getAttribute('href');
-  check(report?.startsWith('https://github.com/rajprasad19/doomsday-trainer/issues/new?'), `report link: ${report}`);
+  check(report?.startsWith('https://github.com/lordr-dev/doomsday-trainer/issues/new?'), `report link: ${report}`);
   await fits('check');
   await shot('check');
   await button('Clear flag').click();

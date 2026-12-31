@@ -8,7 +8,7 @@ import { normalizeName } from '../src/cards/normalize.ts';
 // so names go 75 at a time to /cards/collection with 500 ms between calls. Images come from cards.scryfall.io.
 // Each card's art is its original: the oldest paper printing with its own artwork, found with one search a card.
 
-export const USER_AGENT = 'DoomsdayTrainer/0.1 (+https://github.com/rajprasad19/doomsday-trainer)';
+export const USER_AGENT = 'DoomsdayTrainer/0.1 (+https://github.com/lordr-dev/doomsday-trainer)';
 const API = 'https://api.scryfall.com/cards/collection';
 const BATCH = 75;
 const API_GAP_MS = 500;
