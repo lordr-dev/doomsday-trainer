@@ -150,3 +150,11 @@ test("Pay or not takes the bar's place, and the hand stays usable", () => {
   expect($('.hand').closest('[inert]')).toBeNull();
   expect(buttonIn($('.choice-bar'), 'Pay {1}')).toBeTruthy();
 });
+
+test("the picked-up card's rules text draws its mana codes as symbols", () => {
+  lock('s08', ['Street Wraith', 'Edge of Autumn', ORACLE, 'Brainstorm', 'Ponder']);
+  tapTile('hand', 'Daze');
+  const text = $('.moves .big-card .card-text');
+  expect(text.textContent).not.toContain('{1}');
+  expect(one(text, '.pips').getAttribute('aria-label')).toBe('1 generic');
+});

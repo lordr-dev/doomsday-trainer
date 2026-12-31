@@ -8,6 +8,7 @@ const symbols = (run: string) => [...run.matchAll(/\{([^}]+)\}/g)].map((m) => m[
 
 function word(sym: string): string {
   if (/^\d+$/.test(sym)) return `${sym} generic`;
+  if (sym === 'T') return 'tap';
   if (sym.endsWith('/P')) return `${COLOR[sym[0]!] ?? sym[0]} or 2 life`;
   return COLOR[sym] ?? sym;
 }
@@ -17,11 +18,11 @@ export const spoken = (text: string) => text.replace(RUN, (_, run: string) => `(
 
 export const hasManaCodes = (text: string) => /\{[^}]+\}/.test(text);
 
-/** The text with each run of mana codes drawn as small round symbols. */
-export function withPips(text: string): (string | HTMLElement)[] {
+/** The text with each run of mana codes drawn as small round symbols; brackets right around a run go. */
+export function withPips(text: string, run: RegExp = RUN): (string | HTMLElement)[] {
   const out: (string | HTMLElement)[] = [];
   let at = 0;
-  for (const m of text.matchAll(RUN)) {
+  for (const m of text.matchAll(run)) {
     if (m.index! > at) out.push(text.slice(at, m.index));
     const syms = symbols(m[1]!);
     out.push(h('span', { class: 'pips', role: 'img', 'aria-label': syms.map(word).join(', ') },
@@ -31,6 +32,9 @@ export function withPips(text: string): (string | HTMLElement)[] {
   if (at < text.length) out.push(text.slice(at));
   return out;
 }
+
+/** A card's rules text with its mana codes drawn as symbols. Its brackets stay: "({T}: Add {U}.)". */
+export const rulesText = (text: string) => withPips(text, /((?:\{[^}]+\})+)/g);
 
 /**
  * A button whose label may hold mana codes: drawn with symbols, read out in

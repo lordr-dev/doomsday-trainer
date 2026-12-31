@@ -13,7 +13,7 @@ import { manaCost, openCardSheet, typeLine } from './cardSheet';
 import { checkView } from './checkView';
 import { h, openSheet } from './dom';
 import { renderPileBuilder } from './pileBuilder';
-import { labelButton, withPips } from './pips';
+import { labelButton, rulesText, withPips } from './pips';
 import { knownReach, watchReach } from './reachWatch';
 import { tile } from './tile';
 
@@ -133,7 +133,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
       oppArea(s, justLogged(d.history)),
       h('section', { class: 'table' },
         h('div', { class: 'table-scroll' },
-          h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
+          h('section', { class: 'zone stack-zone', 'data-zone': 'stack', style: `--n: ${s.zones.stack.length}` },
             // Top first, drawn in front of the rest.
             s.zones.stack.length ? [...s.zones.stack].reverse().map((c, i) => withClass(tileFor(c), i === 0 ? 'top' : '')) : h('p', { class: 'empty' }, 'Stack is empty')),
           h('div', { class: 'table-row' },
@@ -294,8 +294,8 @@ function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) =>
       ui.moreMoves
         ? h('div', { class: 'more-moves' }, zoneMoves)
         : h('div', { class: 'card-links' },
-          h('button', { class: 'small', onclick: () => { ui.moreMoves = true; rerender(); } }, 'More moves…'),
-          h('button', { class: 'small', onclick: () => openCardSheet(card.name, { extra }) }, 'Card text')),
+          h('button', { onclick: () => { ui.moreMoves = true; rerender(); } }, 'More moves…'),
+          h('button', { onclick: () => openCardSheet(card.name, { extra }) }, 'Card text')),
     );
   }
   return h('section', { class: 'sheet-inline moves', role: 'dialog', 'aria-label': `${card.name}: moves` },
@@ -313,7 +313,7 @@ function bigCard(card: CardInstance, extra: App['extra']): HTMLElement {
     art ? h('img', { class: 'big-art', src: art.art, alt: '' }) : null,
     h('div', { class: 'big-title pips' }, h('h2', {}, card.name), def?.cost ? manaCost(def.cost) : null),
     def ? h('p', { class: 'big-type' }, typeLine(def)) : null,
-    def?.text ? h('p', { class: 'card-text' }, def.text) : null);
+    def?.text ? h('p', { class: 'card-text' }, rulesText(def.text)) : null);
 }
 
 function askPrompt(m: Move): string {

@@ -147,7 +147,7 @@ export function renderPileBuilder(host: HTMLElement, s: GameState, onLock: (ids:
         h('div', { class: 'pile-col' },
           h('div', { class: 'pile-title' },
             h('h3', {}, `Pile ${picked.length}/${need}, top card first`),
-            h('button', { class: 'small hints-btn', 'data-key': 'hints', onclick: () => { hints = !hints; opts.setHints?.(hints); draw(); } }, hints ? 'Hide draw hints' : 'Show draw hints')),
+            h('button', { class: 'hints-btn', 'data-key': 'hints', onclick: () => { hints = !hints; opts.setHints?.(hints); draw(); } }, hints ? 'Hide draw hints' : 'Show draw hints')),
           h('ol', { class: 'pile-slots' }, slots)),
         h('div', { class: 'pool-col' },
           need < 5 ? h('p', { class: 'hint' }, `Only ${need} card${need === 1 ? '' : 's'} left to choose from: they all go in the pile.`) : null,
