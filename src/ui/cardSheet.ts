@@ -2,6 +2,7 @@ import { artFor } from '../cards/art';
 import { findCard } from '../cards/index';
 import type { CardDef } from '../cards/types';
 import { h, openSheet } from './dom';
+import { rulesText } from './pips';
 
 /** "{1}{U}{U}" → small pips. */
 export function manaCost(cost: string): HTMLElement {
@@ -34,7 +35,7 @@ export function openCardSheet(name: string, ctx: CardSheetContext): () => void {
   if (def && def.text) {
     body.push(
       h('p', { class: 'card-meta' }, manaCost(def.cost), ' ', typeLine(def), def.pt ? ` · ${def.pt}` : ''),
-      h('p', { class: 'card-text' }, def.text),
+      h('p', { class: 'card-text' }, rulesText(def.text)),
     );
   } else {
     body.push(h('p', {}, h('span', { class: 'badge' }, 'No card text'), ' This card isn\'t in the bundled card data.'));

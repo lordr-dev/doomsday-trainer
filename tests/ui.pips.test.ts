@@ -2,7 +2,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import type { Store } from '../src/storage';
 import { boot } from '../src/ui/app';
-import { spoken } from '../src/ui/pips';
+import { rulesText, spoken } from '../src/ui/pips';
 import { all, buttonIn, freshDom, one } from './dom';
 
 let root: HTMLElement;
@@ -88,4 +88,21 @@ test('while a choice is open, the table makes room to scroll the hand above the 
   move('Cast ({U})');
   button('Resolve').click();
   expect($('.drill').classList.contains('has-choice')).toBe(true);
+});
+
+const render = (text: string) => {
+  const p = document.createElement('p');
+  p.append(...rulesText(text));
+  return p;
+};
+
+test('rules text keeps the brackets around its mana codes', () => {
+  const p = render('Underground Sea ({T}: Add {U} or {B}.)');
+  expect(p.textContent).toBe('Underground Sea (T: Add U or B.)');
+  expect([...p.querySelectorAll('.pips')].map((s) => s.getAttribute('aria-label'))).toEqual(['tap', 'blue', 'black']);
+});
+
+test('rules text says X, Phyrexian and generic mana in words', () => {
+  const p = render('Pay {X}. {U/P} costs {2}.');
+  expect([...p.querySelectorAll('.pips')].map((s) => s.getAttribute('aria-label'))).toEqual(['X', 'blue or 2 life', '2 generic']);
 });
