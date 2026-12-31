@@ -7,7 +7,8 @@
 //   the last chip can be reached above it, and the full pile hides the pool.
 // - The drill list at 390x844 and 360x640: each drill is one line, with its ⋯ on that line.
 // - The board at 390x844 and 360x640: the page never scrolls, and the goal and the bar stay in view,
-//   with a crowded table too (which scrolls inside itself, life and storm still in view).
+//   with a crowded table too (which scrolls inside itself, life and storm still in view);
+//   every cost in the fanned hand shows, with 2 cards and with 7.
 // Fails on any console error.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -187,6 +188,37 @@ try {
     await settle();
     await fits('with 7 permanents');
     check(await inside('.stats'), at('with 7 permanents: life and storm not in view'));
+
+    // Every cost in a fanned hand shows: nothing covers it.
+    const costsShow = async (when) => {
+      const hidden = await page.evaluate(() => [...document.querySelectorAll('.hand .tile')].flatMap((t) => {
+        const c = t.querySelector('.cost');
+        if (!c) return [];
+        const r = c.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return top && t.contains(top) ? [] : [t.dataset.name];
+      }));
+      check(hidden.length === 0, at(`${when}: costs covered on ${hidden.join(', ')}`));
+    };
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await settle();
+    await costsShow('s13');
+    // Seven cards: five more moved to hand from the library by hand, before Doomsday.
+    await page.locator('.board-head .back').click();
+    await page.locator('[data-scenario="s13"] .open').click();
+    for (const nm of ['Brainstorm', 'Consider', 'Daze', 'Force of Will', 'Street Wraith']) {
+      await page.locator('.deck').click();
+      await page.getByRole('button', { name: new RegExp(`^${nm} ×`) }).click();
+      const toHand = page.locator('.moves').getByRole('button', { name: 'To hand', exact: true });
+      if (!(await toHand.count())) await page.locator('.moves').getByRole('button', { name: 'More moves…', exact: true }).click();
+      await toHand.click();
+    }
+    await settle();
+    const n = await page.locator('.hand .tile').count();
+    check(n === 7, at(`${n} cards in hand, not 7`));
+    await fits('with 7 cards in hand');
+    await costsShow('7 cards');
     await page.close();
   }
 

@@ -128,7 +128,8 @@ export function renderDrill(root: HTMLElement, app: App): void {
       h('section', { class: 'table' },
         h('div', { class: 'table-scroll' },
           h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
-            s.zones.stack.length ? [...s.zones.stack].reverse().map(tileFor) : h('p', { class: 'empty' }, 'Stack is empty')),
+            // Top first, drawn in front of the rest.
+            s.zones.stack.length ? [...s.zones.stack].reverse().map((c, i) => withClass(tileFor(c), i === 0 ? 'top' : '')) : h('p', { class: 'empty' }, 'Stack is empty')),
           h('div', { class: 'table-row' },
             h('section', { class: 'zone', 'data-zone': 'battlefield' }, s.zones.battlefield.map(tileFor)),
             h('div', { class: 'deck-col' },
@@ -145,7 +146,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
           h('span', { class: 'counter', 'data-field': 'storm' }, 'Storm ', h('span', { class: 'value' }, String(s.storm))),
           MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => h('span', { class: `pool-chip pip-${c.toLowerCase()}`, 'data-field': `mana-${c}` }, `${c} ${s.mana[c]}`)))),
       h('section', { class: 'zone hand', 'data-zone': 'hand', style: `--n: ${s.zones.hand.length}` },
-        s.zones.hand.length ? s.zones.hand.map(tileFor) : h('p', { class: 'empty' }, 'Hand empty')),
+        s.zones.hand.length ? s.zones.hand.map((c, i) => withVar(tileFor(c), '--i', i)) : h('p', { class: 'empty' }, 'Hand empty')),
       h('div', { class: 'bar' },
         h('button', { class: 'undo icon-btn', 'aria-label': 'Undo', 'data-label': 'Undo', disabled: d.history.past.length === 0, onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); } }, icon(UNDO)),
         banner.button ? coachButton(banner.button)
@@ -171,6 +172,16 @@ const BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke
 function icon(svg: string): HTMLElement {
   const el = h('span', { class: 'icon', 'aria-hidden': 'true' });
   el.innerHTML = svg;
+  return el;
+}
+
+function withClass(el: HTMLElement, cls: string): HTMLElement {
+  if (cls) el.classList.add(cls);
+  return el;
+}
+
+function withVar(el: HTMLElement, name: string, value: number): HTMLElement {
+  el.style.setProperty(name, String(value));
   return el;
 }
 

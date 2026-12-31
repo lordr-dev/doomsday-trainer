@@ -69,3 +69,13 @@ test("their spell on top turns the goal red", () => {
   s07ToDaze();
   expect($('.goal').classList.contains('opp-event')).toBe(true);
 });
+
+test("the stack's top item is marked", () => {
+  s07ToDaze();
+  expect(all(root, '.stack-zone .tile.top').map((t) => t.dataset.name)).toEqual(['Daze']);
+});
+
+test('the hand says how many cards it holds, for the fan', () => {
+  lock('s07', S07_PILE);
+  expect($('.hand').style.getPropertyValue('--n')).toBe(String(all(root, '.hand .tile').length));
+});
