@@ -50,9 +50,9 @@ test('readTheme reads the colours and tints from styles.css', () => {
   const theme = readTheme(readFileSync(new URL('../src/ui/styles.css', import.meta.url), 'utf8'));
   expect(theme.page.bg).toEqual(hex('#15161a'));
   expect(theme.page.texts).toEqual({ ink: hex('#ecebe6'), muted: hex('#b7b5ae'), accent: hex('#f2b84b') });
-  expect(theme.mat.felt).toEqual(hex('#1d2129'));
-  expect(theme.mat.texts).toEqual({ 'felt-ink': hex('#ecebe6'), 'felt-muted': hex('#b7b5ae'), 'felt-gold': hex('#f2b84b') });
-  expect(theme.mat.highlight).toBeCloseTo(0.07, 5);
+  expect(theme.mat.felt).toEqual(hex('#12161c'));
+  expect(theme.mat.texts).toEqual({ 'felt-ink': hex('#ecebe6'), 'felt-muted': hex('#a9b1bc'), 'felt-gold': hex('#f2b84b') });
+  expect(theme.mat.highlight).toBeCloseTo(0.06, 5);
   expect(theme.tints.page).toBeGreaterThanOrEqual(0.6);
   expect(theme.tints.mat).toBeGreaterThanOrEqual(0.6);
 });

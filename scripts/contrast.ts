@@ -73,8 +73,8 @@ export function readTheme(css: string): Theme {
     if (!m) throw new Error(`styles.css: no --${name}`);
     return Number(m[1]) / 100;
   };
-  const lamp = /\.mat\s*\{[^}]*radial-gradient\([^;]*rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/.exec(css);
-  if (!lamp) throw new Error('styles.css: no white highlight on .mat');
+  const lamp = /\.board\s*\{[^}]*radial-gradient\([^;]*rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/.exec(css);
+  if (!lamp) throw new Error('styles.css: no white highlight on .board');
   return {
     page: { bg: one('bg'), texts: { ink: one('ink'), muted: one('muted'), accent: one('accent') } },
     mat: { felt: one('felt'), texts: { 'felt-ink': one('felt-ink'), 'felt-muted': one('felt-muted'), 'felt-gold': one('felt-gold') }, highlight: Number(lamp[1]) },

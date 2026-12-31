@@ -110,38 +110,47 @@ export function renderDrill(root: HTMLElement, app: App): void {
     onclick: () => zoneSheet(label, s.zones[z], tileFor),
   }, `${label} ${s.zones[z].length}`);
 
+  const top = s.zones.stack[s.zones.stack.length - 1];
+  const overlay = s.pending?.kind === 'pile' ? 'has-pile' : s.pending ? 'has-choice' : ui.lifted ? 'has-lifted' : '';
+  const stat = (key: string, value: number, label: string) => h('div', { class: 'stat' },
+    h('span', { class: 'stat-value', 'data-stat': key }, String(value)), h('span', { class: 'stat-label' }, label));
+
   root.append(
-    header(app, d),
-    h('main', { class: `drill mat${s.pending?.kind === 'pile' ? ' has-pile' : s.pending ? ' has-choice has-sheet' : ui.lifted ? ' has-sheet' : ''}` },
-      h('section', { class: 'banner', role: 'status' }, h('p', { class: 'banner-text' }, withPips(banner.text))),
-      ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null,
+    h('main', { class: `drill board mat${overlay ? ` ${overlay}` : ''}` },
+      boardHead(app, d, s, moreMenu(s, d, act, () => { d.history = resetHistory(d.history); ui = fresh(d); rerender(); }, () => { ui.checking = true; rerender(); })),
+      h('section', { class: `goal banner${top?.kind === 'opponent' ? ' opp-event' : ''}`, role: 'status' },
+        s.pileLocked && !s.outcome ? h('div', { class: 'goal-stats', 'aria-hidden': 'true' },
+          stat('library', lib.length, 'Library'), icon(ARROW), stat('devotion', triggerDevotion(s, extra), 'Devotion')) : null,
+        h('div', { class: 'goal-text' },
+          h('p', { class: 'banner-text' }, withPips(banner.text)),
+          ui.error ? h('p', { class: 'error', role: 'alert' }, ui.error) : null)),
       oppArea(s, justLogged(d.history)),
-      h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
-        s.zones.stack.length ? [...s.zones.stack].reverse().map(tileFor) : h('p', { class: 'empty' }, 'Stack empty')),
-      h('div', { class: 'table-row' },
-        h('section', { class: 'zone', 'data-zone': 'battlefield' }, s.zones.battlefield.map(tileFor)),
-        h('button', {
-          class: 'deck', 'data-zone': 'library', 'aria-label': `Library, ${lib.length} cards`,
-          onclick: () => (s.pileLocked ? zoneSheet('Your pile, top first', lib, tileFor) : searchLibrary(s, (c) => lift(c.id))),
-        },
-        h('span', { class: 'deck-count' }, String(lib.length)),
-        h('span', { class: 'deck-label' }, s.pileLocked ? 'pile' : 'library'),
-        oracleSeen ? h('span', { class: 'devotion' }, `devotion ${triggerDevotion(s, extra)}`) : null),
-      ),
-      h('div', { class: 'piles' }, piles('graveyard', 'Graveyard'), piles('exile', 'Exile')),
-      h('div', { class: 'stats' },
-        h('span', { class: 'counter', 'data-field': 'life' }, 'Life ', h('span', { class: 'value' }, String(s.life))),
-        h('span', { class: 'counter', 'data-field': 'storm' }, 'Storm ', h('span', { class: 'value' }, String(s.storm))),
-        MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => h('span', { class: `pool-chip pip-${c.toLowerCase()}`, 'data-field': `mana-${c}` }, `${c} ${s.mana[c]}`)),
-      ),
-      h('section', { class: 'zone hand', 'data-zone': 'hand' },
+      h('section', { class: 'table' },
+        h('div', { class: 'table-scroll' },
+          h('section', { class: 'zone stack-zone', 'data-zone': 'stack' },
+            s.zones.stack.length ? [...s.zones.stack].reverse().map(tileFor) : h('p', { class: 'empty' }, 'Stack is empty')),
+          h('div', { class: 'table-row' },
+            h('section', { class: 'zone', 'data-zone': 'battlefield' }, s.zones.battlefield.map(tileFor)),
+            h('div', { class: 'deck-col' },
+              h('button', {
+                class: 'deck', 'data-zone': 'library', 'aria-label': `Library, ${lib.length} cards`,
+                onclick: () => (s.pileLocked ? zoneSheet('Your pile, top first', lib, tileFor) : searchLibrary(s, (c) => lift(c.id))),
+              },
+              h('span', { class: 'deck-count' }, String(lib.length)),
+              h('span', { class: 'deck-label' }, s.pileLocked ? 'pile' : 'library')),
+              piles('graveyard', 'Graveyard'), piles('exile', 'Exile')))),
+        // Outside the scrolling part: your life and storm stay in view however full the table gets.
+        h('div', { class: 'stats' },
+          h('span', { class: 'counter', 'data-field': 'life' }, 'Life ', h('span', { class: 'value' }, String(s.life))),
+          h('span', { class: 'counter', 'data-field': 'storm' }, 'Storm ', h('span', { class: 'value' }, String(s.storm))),
+          MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => h('span', { class: `pool-chip pip-${c.toLowerCase()}`, 'data-field': `mana-${c}` }, `${c} ${s.mana[c]}`)))),
+      h('section', { class: 'zone hand', 'data-zone': 'hand', style: `--n: ${s.zones.hand.length}` },
         s.zones.hand.length ? s.zones.hand.map(tileFor) : h('p', { class: 'empty' }, 'Hand empty')),
       h('div', { class: 'bar' },
-        h('button', { class: 'undo', disabled: d.history.past.length === 0, onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); } }, 'Undo'),
+        h('button', { class: 'undo icon-btn', 'aria-label': 'Undo', 'data-label': 'Undo', disabled: d.history.past.length === 0, onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); } }, icon(UNDO)),
         banner.button ? coachButton(banner.button)
           : s.pileLocked && !s.pending ? h('button', { class: 'coach-btn check-btn', onclick: () => { ui.checking = true; rerender(); } }, 'Check')
           : null,
-        moreMenu(s, d, act, () => { d.history = resetHistory(d.history); ui = fresh(d); rerender(); }, () => { ui.checking = true; rerender(); }),
       ),
       s.pending ? choiceSheet(s, app, act) : null,
       ui.lifted && !s.pending ? movesSheet(s, ui.lifted, app, act, playMove, rerender) : null,
@@ -149,19 +158,32 @@ export function renderDrill(root: HTMLElement, app: App): void {
   );
   // The pile builder covers the table: keep the keyboard and screen readers off what's under it.
   if (s.pending?.kind === 'pile') {
-    for (const el of root.querySelectorAll('header.top, .opp, .stack-zone, .table-row, .piles, .stats, .hand')) el.setAttribute('inert', '');
-    return;
+    for (const el of root.querySelectorAll('.goal, .opp, .table, .hand')) el.setAttribute('inert', '');
   }
-  // Room below the table as tall as the bottom sheet, so the hand can scroll up above it.
-  const sheet = root.querySelector<HTMLElement>('.sheet-inline');
-  const main = root.querySelector<HTMLElement>('.drill');
-  if (!sheet || !main || !sheet.offsetHeight) return;
-  main.style.setProperty('--sheet-h', `${sheet.offsetHeight}px`);
-  // The card you tapped stays in view above its moves.
-  const lifted = root.querySelector<HTMLElement>('.tile.lifted');
-  if (!lifted || s.pending) return;
-  const under = lifted.getBoundingClientRect().bottom - (sheet.getBoundingClientRect().top - 8);
-  if (under > 0) window.scrollBy(0, under);
+}
+
+const ARROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
+const UNDO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>';
+const MORE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+const BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>';
+
+/** A fixed icon, drawn from our own markup; hidden from screen readers (its button has the label). */
+function icon(svg: string): HTMLElement {
+  const el = h('span', { class: 'icon', 'aria-hidden': 'true' });
+  el.innerHTML = svg;
+  return el;
+}
+
+/** Whose turn and which step, as the header's second line. */
+export function stepLabel(s: GameState): string {
+  return s.step === 'oppEnd' ? 'Their turn · end step' : 'Your turn · main phase';
+}
+
+function boardHead(app: App, d: DrillSession, s: GameState, more: HTMLElement): HTMLElement {
+  return h('header', { class: 'board-head' },
+    h('button', { class: 'icon-btn back', 'aria-label': 'Back to drills', onclick: () => app.go('drills') }, icon(BACK)),
+    h('div', { class: 'board-title' }, h('h1', {}, d.title), h('p', { class: 'step' }, stepLabel(s))),
+    more);
 }
 
 function header(app: App, d: DrillSession): HTMLElement {
@@ -181,7 +203,10 @@ function oppArea(s: GameState, last: string | undefined): HTMLElement {
   const chips = s.oppHand.length
     ? s.oppHand.map((i) => h('span', { class: 'opp-chip', title: INTERACTIONS[i].text }, h('strong', {}, INTERACTIONS[i].label), ' ', h('span', { class: 'hint small' }, INTERACTIONS[i].text)))
     : [h('span', { class: 'opp-chip none' }, h('strong', {}, s.interaction.includes('none') || !s.interaction.length ? INTERACTIONS.none.label : 'Their hand is empty'))];
-  return h('section', { class: 'opp' }, h('div', { class: 'opp-hand' }, chips), last ? h('p', { class: 'log-line' }, last) : null);
+  return h('section', { class: 'opp' },
+    h('div', { class: 'opp-row' }, h('span', { class: 'opp-badge', 'aria-hidden': 'true' }, 'OP'), h('span', { class: 'opp-name' }, 'Opponent'),
+      s.oppHand.length ? h('span', { class: 'opp-holding' }, 'Holding') : null, h('div', { class: 'opp-hand' }, chips)),
+    last ? h('p', { class: 'log-line' }, last) : null);
 }
 
 function moreMenu(s: GameState, d: DrillSession, act: (...a: Action[]) => void, reset: () => void, check: () => void): HTMLElement {
@@ -190,7 +215,7 @@ function moreMenu(s: GameState, d: DrillSession, act: (...a: Action[]) => void, 
     h('button', { class: 'small', 'aria-label': `${label} minus one`, onclick: () => act({ type: 'counter', field, delta: -1 }) }, '−'),
     h('button', { class: 'small', 'aria-label': `${label} plus one`, onclick: () => act({ type: 'counter', field, delta: 1 }) }, '+'));
   return h('details', { class: 'more-menu' },
-    h('summary', {}, 'More'),
+    h('summary', { 'aria-label': 'More' }, icon(MORE)),
     h('div', { class: 'more-body' },
       h('p', { class: 'brief' }, d.brief),
       s.notes.length ? h('ul', { class: 'notes' }, s.notes.map((n) => h('li', {}, n))) : null,
@@ -279,7 +304,6 @@ function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTM
   if (p.kind === 'pile') {
     const host = h('div', {});
     renderPileBuilder(host, s, (ids) => { ui.pilePicked = []; act({ type: 'choose', picks: ids }); }, ui.pilePicked, app.extra, {
-      onBack: () => app.go('drills'),
       hints: app.store.drawHints(),
       setHints: (on) => app.store.setDrawHints(on),
     });
