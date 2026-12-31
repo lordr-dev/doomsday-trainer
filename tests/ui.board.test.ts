@@ -107,3 +107,46 @@ test('the table, the hand and the bar are inert under a picked-up card', () => {
   for (const sel of ['.opp', '.table', '.hand', '.bar']) expect($(sel).hasAttribute('inert')).toBe(true);
   expect($('.goal').closest('[inert]')).toBeNull();
 });
+
+/** s13 with Ponder resolving: put the top three back in any order, or shuffle. */
+function ponderChoice() {
+  lock('s13', ['Street Wraith', 'Lotus Petal', ORACLE, 'Force of Will', 'Brainstorm']);
+  tapTile('hand', 'Ponder');
+  move('Cast ({U})');
+  button('Resolve').click();
+}
+
+test("Ponder's options are cards, and Shuffle instead is a button", () => {
+  ponderChoice();
+  const opts = all(root, '.choice .options [data-opt]');
+  expect(opts.filter((o) => o.classList.contains('tile')).map((o) => o.dataset.label)).toEqual(['Street Wraith', 'Lotus Petal', ORACLE]);
+  expect(opts.find((o) => o.dataset.opt === 'shuffle')?.textContent).toBe('Shuffle instead');
+});
+
+test('tapping cards numbers them, and tapping again takes the number back', () => {
+  ponderChoice();
+  const card = (name: string) => all(root, '.choice .options .tile').find((t) => t.dataset.label === name)!;
+  card(ORACLE).click();
+  card('Street Wraith').click();
+  expect(card(ORACLE).querySelector('.order-num')?.textContent).toBe('1');
+  expect(card('Street Wraith').querySelector('.order-num')?.textContent).toBe('2');
+  card(ORACLE).click();
+  expect(card(ORACLE).querySelector('.order-num')).toBeNull();
+  expect(card('Street Wraith').querySelector('.order-num')?.textContent).toBe('1');
+});
+
+test('a card choice covers the table and the hand, but not the goal or the opponent, and brings Undo', () => {
+  ponderChoice();
+  expect(has('.choice.choice-over')).toBe(true);
+  for (const sel of ['.table', '.hand']) expect($(sel).hasAttribute('inert')).toBe(true);
+  expect(all(root, 'button[aria-label="Undo"]').map((b) => b.closest('.choice') !== null)).toEqual([true]);
+  for (const sel of ['.goal', '.opp']) expect($(sel).closest('[inert]')).toBeNull();
+});
+
+test("Pay or not takes the bar's place, and the hand stays usable", () => {
+  s07ToDaze();
+  button('Resolve').click();
+  expect(has('.choice.choice-bar')).toBe(true);
+  expect($('.hand').closest('[inert]')).toBeNull();
+  expect(buttonIn($('.choice-bar'), 'Pay {1}')).toBeTruthy();
+});

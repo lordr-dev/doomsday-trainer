@@ -111,6 +111,11 @@ export function renderDrill(root: HTMLElement, app: App): void {
     onclick: () => zoneSheet(label, s.zones[z], tileFor),
   }, `${label} ${s.zones[z].length}`);
 
+  const choosing = !!s.pending && s.pending.kind !== 'pile';
+  const undoButton = () => h('button', {
+    class: 'undo icon-btn', 'aria-label': 'Undo', 'data-label': 'Undo', disabled: d.history.past.length === 0,
+    onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); },
+  }, icon(UNDO));
   const top = s.zones.stack[s.zones.stack.length - 1];
   const overlay = s.pending?.kind === 'pile' ? 'has-pile' : s.pending ? 'has-choice' : ui.lifted ? 'has-lifted' : '';
   const stat = (key: string, value: number, label: string) => h('div', { class: 'stat' },
@@ -148,18 +153,22 @@ export function renderDrill(root: HTMLElement, app: App): void {
           MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => h('span', { class: `pool-chip pip-${c.toLowerCase()}`, 'data-field': `mana-${c}` }, `${c} ${s.mana[c]}`)))),
       h('section', { class: 'zone hand', 'data-zone': 'hand', style: `--n: ${s.zones.hand.length}` },
         s.zones.hand.length ? s.zones.hand.map((c, i) => withVar(tileFor(c), '--i', i)) : h('p', { class: 'empty' }, 'Hand empty')),
-      h('div', { class: 'bar' },
-        h('button', { class: 'undo icon-btn', 'aria-label': 'Undo', 'data-label': 'Undo', disabled: d.history.past.length === 0, onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); } }, icon(UNDO)),
+      // A choice brings its own Undo and main button in the bar's place.
+      choosing ? null : h('div', { class: 'bar' },
+        undoButton(),
         banner.button ? coachButton(banner.button)
           : s.pileLocked && !s.pending ? h('button', { class: 'coach-btn check-btn', onclick: () => { ui.checking = true; rerender(); } }, 'Check')
           : null,
       ),
-      s.pending ? choiceSheet(s, app, act) : null,
+      s.pending ? choiceSheet(s, app, act, undoButton()) : null,
       ui.lifted && !s.pending ? movesSheet(s, ui.lifted, app, act, playMove, rerender) : null,
     ),
   );
   // An overlay covers part of the board: keep the keyboard and screen readers off what's under it.
-  const covered = s.pending?.kind === 'pile' ? '.goal, .opp, .table, .hand' : root.querySelector('.moves') ? '.opp, .table, .hand, .bar' : '';
+  const covered = s.pending?.kind === 'pile' ? '.goal, .opp, .table, .hand'
+    : s.pending?.kind === 'yesno' ? ''
+    : s.pending ? '.table, .hand'
+    : root.querySelector('.moves') ? '.opp, .table, .hand, .bar' : '';
   if (covered) for (const el of root.querySelectorAll(covered)) el.setAttribute('inert', '');
 }
 
@@ -327,7 +336,7 @@ function askOptions(s: GameState, card: CardInstance, m: Move, app: App): [strin
 const label = (c: CardInstance) => `${c.name}${c.tapped ? ' (tapped)' : ''}`;
 
 /** A pending choice: it can't be dismissed, only answered (or undone). */
-function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTMLElement {
+function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void, undoBtn: HTMLElement): HTMLElement {
   const p = s.pending!;
   const rerender = () => app.render();
   if (p.kind === 'pile') {
@@ -340,34 +349,51 @@ function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void): HTM
   }
   const head = choiceHead(s);
   if (p.kind === 'yesno') {
-    return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': p.prompt },
+    // In the bar's place: the hand stays in view and usable.
+    return h('section', { class: 'sheet-inline choice choice-bar', role: 'dialog', 'aria-label': p.prompt },
       head,
       h('div', { class: 'row' },
-        labelButton('Pay {1}', { class: 'primary', onclick: () => act({ type: 'choose', picks: ['yes'] }) }),
-        h('button', { onclick: () => act({ type: 'choose', picks: ['no'] }) }, "Don't pay")));
+        undoBtn,
+        h('button', { onclick: () => act({ type: 'choose', picks: ['no'] }) }, "Don't pay"),
+        labelButton('Pay {1}', { class: 'primary', onclick: () => act({ type: 'choose', picks: ['yes'] }) })));
   }
   const ordered = p.kind === 'order' || p.kind === 'scry';
   const options = p.options.map((opt) => {
     const at = ui.picks.indexOf(opt);
-    return h('button', {
-      class: `option${at >= 0 ? ' on' : ''}`, 'data-opt': opt, 'aria-pressed': String(at >= 0),
-      onclick: () => {
-        if (at >= 0) ui.picks.splice(at, 1);
-        else if (opt === 'shuffle') ui.picks = ['shuffle'];
-        else {
-          ui.picks = ui.picks.filter((x) => x !== 'shuffle');
-          if (p.max === 1) ui.picks = [];
-          ui.picks.push(opt);
-        }
-        rerender();
-      },
-    }, ordered && at >= 0 && opt !== 'shuffle' ? h('span', { class: 'order-num' }, String(at + 1)) : null, optionLabel(s, opt));
+    const onclick = () => {
+      if (at >= 0) ui.picks.splice(at, 1);
+      else if (opt === 'shuffle') ui.picks = ['shuffle'];
+      else {
+        ui.picks = ui.picks.filter((x) => x !== 'shuffle');
+        if (p.max === 1) ui.picks = [];
+        ui.picks.push(opt);
+      }
+      rerender();
+    };
+    const badge = ordered && at >= 0 && opt !== 'shuffle' ? h('span', { class: 'order-num' }, String(at + 1)) : null;
+    const found = findInstance(s, opt);
+    if (!found) {
+      return h('button', { class: `option${at >= 0 ? ' on' : ''}`, 'data-opt': opt, 'aria-pressed': String(at >= 0), onclick }, badge, optionLabel(s, opt));
+    }
+    // A card is shown as a card. No data-id: it isn't where the card is, so it mustn't slide like it.
+    const el = tile(found.card, { onTap: onclick, extra: app.extra });
+    el.removeAttribute('data-id');
+    el.classList.add('option');
+    if (at >= 0) el.classList.add('on');
+    el.dataset.opt = opt;
+    el.dataset.label = found.card.name;
+    el.setAttribute('aria-pressed', String(at >= 0));
+    if (badge) el.append(badge);
+    return el;
   });
   const n = ui.picks.length;
-  return h('section', { class: 'sheet-inline choice', role: 'dialog', 'aria-label': p.prompt },
+  const short = p.min - n;
+  return h('section', { class: 'sheet-inline choice choice-over', role: 'dialog', 'aria-label': p.prompt },
     head,
     h('div', { class: 'options' }, options),
+    short > 0 ? h('p', { class: 'hint choice-count' }, `Tap ${short} more`) : null,
     h('div', { class: 'row' },
+      undoBtn,
       h('button', { class: 'primary', disabled: n < p.min || n > p.max, onclick: () => act({ type: 'choose', picks: [...ui.picks] }) }, 'Confirm')));
 }
 

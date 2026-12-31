@@ -8,7 +8,8 @@
 // - The drill list at 390x844 and 360x640: each drill is one line, with its ⋯ on that line.
 // - The board at 390x844 and 360x640: the page never scrolls, and the goal and the bar stay in view,
 //   with a crowded table too (which scrolls inside itself, life and storm still in view);
-//   every cost in the fanned hand shows, with 2 cards and with 7; a picked-up card and its moves fit.
+//   every cost in the fanned hand shows, with 2 cards and with 7; a picked-up card and its moves fit;
+//   a choice's cards and Confirm fit, with the goal and the opponent still in view.
 // Fails on any console error.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -187,6 +188,21 @@ try {
     for (const sel of ['.goal', '.big-card', '.move-bar button.primary', '.move-bar']) check(await inside(sel), at(`Ponder picked up: ${sel} not in view`));
     check(await page.locator('.move-bar button.primary').getAttribute('data-label') === 'Cast ({U})', at('Ponder picked up: the main move is not Cast ({U})'));
     await page.locator('.move-bar').getByRole('button', { name: 'Put it back', exact: true }).click();
+
+    // A choice keeps the goal and the opponent in view, and all of its cards and Confirm fit.
+    await page.locator('[data-zone="hand"] .tile[data-name="Ponder"]').click();
+    await page.locator('.move-bar button.primary').click();
+    await page.locator('.bar').getByRole('button', { name: 'Resolve', exact: true }).click();
+    await settle();
+    const sh2 = await page.evaluate(() => document.documentElement.scrollHeight);
+    check(sh2 <= height + 1, at(`Ponder's choice: the page scrolls (${sh2}px)`));
+    check(await page.locator('.choice .options .tile').count() === 3, at("Ponder's choice: not three cards"));
+    for (const sel of ['.goal', '.opp', '.choice .options .tile:nth-child(1)', '.choice .options .tile:nth-child(3)', '.choice .options [data-opt="shuffle"]']) {
+      check(await inside(sel), at(`Ponder's choice: ${sel} not in view`));
+    }
+    check(await inside('.choice button.primary'), at("Ponder's choice: Confirm not in view"));
+    for (let k = 0; k < 2; k++) await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await settle();
 
     // A crowded table scrolls inside itself; your life and storm stay in view.
     for (const nm of ['Ponder', 'Flow State']) {

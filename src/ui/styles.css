@@ -217,7 +217,9 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .board > .sheet-inline { position: relative; inset: auto; z-index: 6; grid-column: 1; width: auto; max-height: none; min-height: 0; margin: 0; }
 .board > .pile-sheet { grid-row: goal-start / hand-end; margin-bottom: -8px; }
 .board > .moves { grid-row: opp-start / bar-end; }
-.board > .choice:not(.pile-sheet) { grid-row: table-start / hand-end; }
+/* A choice of cards covers the table, the hand and the bar; pay-or-not takes only the bar's place. */
+.board > .choice-over { grid-row: table-start / bar-end; }
+.board > .choice-bar { grid-row: bar; }
 .board.has-pile { max-width: none; }
 .goal-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .goal-text .error { margin: 0; font-size: .85rem; }
@@ -301,6 +303,11 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 }
 .hand .tile + .tile { margin-left: min(-12px, calc((100% - var(--n, 1) * var(--fan-w)) / max(var(--n, 1) - 1, 1))); }
 .hand .tile.lifted { translate: 0 -10px; transform: none; }
+/* Theirs: dark red, in the board's opponent colours. */
+.board .tile.opp-item { background: var(--opp-panel); border-color: var(--opp); color: var(--opp-ink); }
+.board .tile.opp-item .tile-type { color: #e3a9b6; }
+.board .tile.trigger { background: #1d2a40; border-color: #4f78c4; color: #e6eefb; }
+.board .tile.trigger .tile-type { color: #a9c0e8; }
 @media (max-height: 700px) { .hand { min-height: 118px; --fan-w: clamp(60px, calc(100% * 1.6 / var(--n, 1)), 80px); } .hand .tile { --tile-font: 1; } }
 .counter-adjust, .add-mana { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .sheet-inline {
@@ -309,6 +316,29 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
   box-shadow: 0 -8px 24px rgb(0 0 0 / .3);
 }
 .moves .move { display: grid; gap: 2px; }
+.board > .choice-over {
+  background: rgb(10 13 17 / .94); border: 0; border-radius: 18px 18px 0 0; box-shadow: none; padding: 12px 12px 10px;
+  display: flex; flex-direction: column; gap: 10px; overflow: hidden; color: var(--felt-ink);
+}
+.choice-over .sheet-head { justify-content: center; margin: 0; }
+.choice-over .sheet-head h2 { margin: 0; font-size: 1.05rem; }
+.choice-over .options { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-content: center; padding: 6px; }
+.choice-over .options .tile { --tw: 100px; --th: 140px; --tile-font: 1.15; position: relative; }
+.choice-over .options .tile.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choice-over .options .tile .order-num { position: absolute; top: 4px; right: 4px; margin: 0; width: 26px; height: 26px; font-size: .9rem; font-weight: 800; box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+.choice-over .options .option:not(.tile) { align-self: center; }
+.choice-over .choice-count { margin: 0; text-align: center; }
+.choice-over .row { margin: 0; flex: none; }
+.choice-over .row { flex-wrap: nowrap; gap: 10px; }
+.board > .choice .undo { width: 52px; min-height: 52px; flex: none; background: var(--felt-panel); border-color: var(--felt-line); }
+.choice-over .row .primary { flex: 1; min-height: 52px; font-size: 1rem; }
+.choice-over .row .primary:disabled { opacity: 1; background: transparent; border: 1px dashed var(--felt-line); color: var(--felt-muted); }
+.board > .choice-bar { background: #141a21; border: 0; border-top: 1px solid #222a35; border-radius: 0; box-shadow: none; padding: 10px 12px; display: grid; gap: 8px; color: var(--felt-ink); }
+.choice-bar .sheet-head { margin: 0; }
+.choice-bar .sheet-head h2 { margin: 0; font-size: .9rem; color: var(--felt-muted); font-weight: 600; }
+.choice-bar .row { margin: 0; flex-wrap: nowrap; gap: 10px; }
+.choice-bar .row button:not(.undo) { flex: 1; min-height: 52px; font-size: 1rem; }
+.choice-bar .row button:not(.primary):not(.undo) { background: var(--felt-panel); border-color: var(--felt-line); color: var(--felt-ink); }
 /* A picked-up card: shown large over the dimmed table, its moves under it, its main move in the bar. */
 .board > .moves {
   background: rgb(10 13 17 / .92); border: 0; border-radius: 18px 18px 0 0; box-shadow: none; padding: 12px 12px 10px;
