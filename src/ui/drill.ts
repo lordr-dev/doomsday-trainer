@@ -117,12 +117,12 @@ export function renderDrill(root: HTMLElement, app: App): void {
     onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); },
   }, icon(UNDO));
   const top = s.zones.stack[s.zones.stack.length - 1];
-  const overlay = s.pending?.kind === 'pile' ? 'has-pile' : s.pending ? 'has-choice' : ui.lifted ? 'has-lifted' : '';
+  const overlay = s.pending?.kind === 'pile' ? 'has-pile' : s.pending ? 'has-choice' : '';
   const stat = (key: string, value: number, label: string) => h('div', { class: 'stat' },
     h('span', { class: 'stat-value', 'data-stat': key }, String(value)), h('span', { class: 'stat-label' }, label));
 
   root.append(
-    h('main', { class: `drill board mat${overlay ? ` ${overlay}` : ''}` },
+    h('main', { class: `drill board${overlay ? ` ${overlay}` : ''}` },
       boardHead(app, d, s, moreMenu(s, d, act, () => { d.history = resetHistory(d.history); ui = fresh(d); rerender(); }, () => { ui.checking = true; rerender(); })),
       h('section', { class: `goal banner${top?.kind === 'opponent' ? ' opp-event' : ''}`, role: 'status' },
         s.pileLocked && !s.outcome ? h('div', { class: 'goal-stats', 'aria-hidden': 'true' },
