@@ -151,7 +151,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
           h('span', { class: 'counter', 'data-field': 'life' }, 'Life ', h('span', { class: 'value' }, String(s.life))),
           h('span', { class: 'counter', 'data-field': 'storm' }, 'Storm ', h('span', { class: 'value' }, String(s.storm))),
           MANA_COLORS.filter((c) => s.mana[c] > 0).map((c) => h('span', { class: `pool-chip pip-${c.toLowerCase()}`, 'data-field': `mana-${c}` }, `${c} ${s.mana[c]}`)))),
-      h('section', { class: 'zone hand', 'data-zone': 'hand', style: `--n: ${s.zones.hand.length}` },
+      h('section', { class: `zone hand${s.zones.hand.length >= 6 ? ' tight' : ''}`, 'data-zone': 'hand', style: `--n: ${s.zones.hand.length}` },
         s.zones.hand.length ? s.zones.hand.map((c, i) => withVar(tileFor(c), '--i', i)) : h('p', { class: 'empty' }, 'Hand empty')),
       // A choice brings its own Undo and main button in the bar's place.
       choosing ? null : h('div', { class: 'bar' },

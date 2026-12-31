@@ -1,5 +1,12 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tiles</title></head>
-<body><div class="mat"><div class="zone" id="tiles"></div></div><script type="module" src="./main.ts"></script></body>
+<body>
+<!-- The board's own zones, at their real card sizes: the battlefield, and a hand of eight (the narrowest fan). -->
+<main class="board" style="height: auto; overflow: visible; display: block">
+  <section class="table"><section class="zone" data-zone="battlefield" id="tiles"></section></section>
+  <section class="zone hand tight" id="hand" style="--n: 8; flex-wrap: wrap; row-gap: 12px"></section>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
 </html>
