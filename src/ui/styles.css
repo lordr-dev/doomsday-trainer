@@ -189,7 +189,7 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
   --opp: #d9607a; --opp-panel: #2a1f24; --opp-ink: #f7dde3;
   --tw: 56px; --th: 78px; --tile-font: .9;
   height: 100dvh; max-width: 560px; margin: 0 auto; position: relative; overflow: hidden;
-  display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; grid-template-areas: "head" "goal" "opp" "table" "hand" "bar"; gap: 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; grid-template-areas: "head" "goal" "opp" "table" "hand" "bar"; gap: 8px;
   background:
     radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.06), transparent 70%),
     linear-gradient(color-mix(in srgb, var(--felt) var(--art-tint-mat), transparent) 0 0),
@@ -289,9 +289,10 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 .tile.has-art .cost { position: absolute; top: 3px; left: 3px; background: rgba(247, 243, 234, .92); border-radius: 999px; padding: 0 3px; }
 .tile.has-art .tile-name { position: relative; background: rgba(14, 15, 20, .84); color: #f4f1ea; padding: 3px; font-size: calc(.62rem * var(--tile-font, 1) * var(--name-scale, 1)); line-height: 1.1; }
 .stack-zone { flex-direction: row-reverse; justify-content: flex-end; }
-.stack-zone .tile { --tw: 64px; --th: 90px; --tile-font: 1; }
+.stack-zone { --stack-w: 64px; }
+.stack-zone .tile { --tw: var(--stack-w); --th: calc(var(--stack-w) * 1.4); --tile-font: 1; }
 /* Side by side while they fit; past that they overlap just enough to stay in one row. */
-.stack-zone .tile + .tile { margin-right: min(0px, calc((100% - var(--n, 1) * 64px) / (var(--n, 2) - 1) - 6px)); }
+.stack-zone .tile + .tile { margin-right: min(0px, calc((100% - var(--n, 1) * var(--stack-w)) / (var(--n, 2) - 1) - 6px)); }
 .stack-zone .tile.top { z-index: 1; outline: 3px solid var(--accent); outline-offset: 1px; }
 .stack-zone .tile.top.opp-item { outline-color: var(--opp); }
 /* The hand: a fan of cards. Each card is a share of the hand's width, from 96px down to 64px,
@@ -370,6 +371,9 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
   .big-title { align-self: end; }
   .big-card .card-text { grid-column: 1 / -1; font-size: .8rem; min-height: 0; }
   .choice-over .options .tile { --tw: 84px; --th: 118px; --tile-font: 1; }
+  /* The stack's cards at the battlefield's size, so a long goal still leaves room to read them. */
+  .stack-zone { --stack-w: 56px; padding: 6px 8px; }
+  .stack-zone .tile { --tile-font: .85; }
 }
 .move-bar { margin-top: auto; width: 100%; max-width: 536px; display: flex; gap: 10px; flex: none; }
 .move-bar .put-back { min-height: 52px; padding: 0 16px; background: var(--felt-panel); border-color: var(--felt-line); color: var(--felt-ink); }

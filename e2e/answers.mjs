@@ -108,6 +108,8 @@ try {
   for (const [width, height] of SIZES) {
     page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     await page.route('https://cards.scryfall.io/**', (r) => r.abort());
+    // FONT="DejaVu Sans" plays in that font, as on a machine without Inter.
+    if (process.env.FONT) await page.addInitScript((f) => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: `:root { --font: "${f}" !important; }` }))), process.env.FONT);
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
     for (const t of STARTER_SCENARIOS) {
