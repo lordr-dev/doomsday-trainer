@@ -1,4 +1,5 @@
 import { canPassTurn, type Action } from '../actions';
+import { artFor } from '../cards/art';
 import { findCard } from '../cards/index';
 import type { ManaColor } from '../cards/types';
 import { anywayMoves, coach, mainMoves, triggerDevotion, type CoachButton, type Move } from '../engine/coach';
@@ -8,7 +9,7 @@ import { applyAction, resetHistory, undo, type History } from '../history';
 import { INTERACTIONS } from '../interactions';
 import { findInstance, MANA_COLORS, type CardInstance, type GameState, type InteractionId, type Zone } from '../state';
 import type { App, DrillSession } from './app';
-import { openCardSheet } from './cardSheet';
+import { manaCost, openCardSheet, typeLine } from './cardSheet';
 import { checkView } from './checkView';
 import { h, openSheet } from './dom';
 import { renderPileBuilder } from './pileBuilder';
@@ -157,10 +158,9 @@ export function renderDrill(root: HTMLElement, app: App): void {
       ui.lifted && !s.pending ? movesSheet(s, ui.lifted, app, act, playMove, rerender) : null,
     ),
   );
-  // The pile builder covers the table: keep the keyboard and screen readers off what's under it.
-  if (s.pending?.kind === 'pile') {
-    for (const el of root.querySelectorAll('.goal, .opp, .table, .hand')) el.setAttribute('inert', '');
-  }
+  // An overlay covers part of the board: keep the keyboard and screen readers off what's under it.
+  const covered = s.pending?.kind === 'pile' ? '.goal, .opp, .table, .hand' : root.querySelector('.moves') ? '.opp, .table, .hand, .bar' : '';
+  if (covered) for (const el of root.querySelectorAll(covered)) el.setAttribute('inert', '');
 }
 
 const ARROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
@@ -256,17 +256,22 @@ function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) =>
   const anyway = zone === 'stack' ? [] : anywayMoves(s, id, extra);
 
   const asking = ui.asking !== undefined ? moves[ui.asking] : undefined;
+  const close = () => { ui.lifted = undefined; ui.asking = undefined; ui.moreMoves = false; rerender(); };
+  const putBack = h('button', { class: 'put-back', onclick: close }, 'Put it back');
+  const choose = (m: Move, i: number) => { if (m.needs) { ui.asking = i; rerender(); } else playMove(m); };
+  // The main move goes in the bar at the bottom, where the gold button always is; the rest go under the card.
+  const main = asking ? undefined : moves.find((m) => m.primary);
   let body: (HTMLElement | null)[];
   if (asking) {
     body = [h('p', { class: 'hint' }, askPrompt(asking)), h('div', { class: 'ask-options' }, askOptions(s, card, asking, app).map(([label, patch]) =>
       labelButton(label, { onclick: () => playMove({ ...asking, action: { ...asking.action, ...patch } as Action }) })))];
   } else {
-    body = moves.map((m, i) => h('div', { class: 'move' },
-      labelButton(m.label, {
-        class: m.primary ? 'primary big' : '',
-        onclick: () => { if (m.needs) { ui.asking = i; rerender(); } else playMove(m); },
-      }),
-      m.warn ? h('p', { class: 'warn small' }, withPips(m.warn)) : null));
+    body = [
+      main?.warn ? h('p', { class: 'warn small' }, withPips(main.warn)) : null,
+      ...moves.map((m, i) => m === main ? null : h('div', { class: 'move' },
+        labelButton(m.label, { onclick: () => choose(m, i) }),
+        m.warn ? h('p', { class: 'warn small' }, withPips(m.warn)) : null)),
+    ];
     if (!moves.length) {
       body.push(h('p', { class: 'hint' }, zone === 'stack' ? 'Only the top of the stack can resolve.'
         : anyway[0] ? withPips(`Can't cast it now: ${anyway[0].warn}`) : 'No game move for this card right now.'));
@@ -279,14 +284,27 @@ function movesSheet(s: GameState, id: string, app: App, act: (...a: Action[]) =>
     body.push(
       ui.moreMoves
         ? h('div', { class: 'more-moves' }, zoneMoves)
-        : h('button', { class: 'small', onclick: () => { ui.moreMoves = true; rerender(); } }, 'More moves…'),
-      h('button', { class: 'small', onclick: () => openCardSheet(card.name, { extra }) }, 'Card text'),
+        : h('div', { class: 'card-links' },
+          h('button', { class: 'small', onclick: () => { ui.moreMoves = true; rerender(); } }, 'More moves…'),
+          h('button', { class: 'small', onclick: () => openCardSheet(card.name, { extra }) }, 'Card text')),
     );
   }
   return h('section', { class: 'sheet-inline moves', role: 'dialog', 'aria-label': `${card.name}: moves` },
-    h('div', { class: 'sheet-head' }, h('h2', {}, card.name),
-      h('button', { class: 'icon', 'aria-label': 'Close', onclick: () => { ui.lifted = undefined; ui.asking = undefined; rerender(); } }, '✕')),
-    body);
+    bigCard(card, extra),
+    h('div', { class: 'move-list' }, body),
+    h('div', { class: 'move-bar' }, putBack,
+      main ? labelButton(main.label, { class: 'primary big', onclick: () => choose(main, moves.indexOf(main)) }) : null));
+}
+
+/** A card shown large: its art, name and cost, type line and rules text. */
+function bigCard(card: CardInstance, extra: App['extra']): HTMLElement {
+  const def = findCard(card.name, extra);
+  const art = artFor(card.name);
+  return h('article', { class: `big-card${card.kind === 'opponent' ? ' opp-item' : ''}` },
+    art ? h('img', { class: 'big-art', src: art.art, alt: '' }) : null,
+    h('div', { class: 'big-title pips' }, h('h2', {}, card.name), def?.cost ? manaCost(def.cost) : null),
+    def ? h('p', { class: 'big-type' }, typeLine(def)) : null,
+    def?.text ? h('p', { class: 'card-text' }, def.text) : null);
 }
 
 function askPrompt(m: Move): string {

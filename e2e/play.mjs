@@ -8,7 +8,7 @@
 // - The drill list at 390x844 and 360x640: each drill is one line, with its ⋯ on that line.
 // - The board at 390x844 and 360x640: the page never scrolls, and the goal and the bar stay in view,
 //   with a crowded table too (which scrolls inside itself, life and storm still in view);
-//   every cost in the fanned hand shows, with 2 cards and with 7.
+//   every cost in the fanned hand shows, with 2 cards and with 7; a picked-up card and its moves fit.
 // Fails on any console error.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -178,6 +178,15 @@ try {
     await settle();
     await fits('after lock-in');
     check(await inside('.hand'), at('after lock-in: the hand not in view'));
+
+    // A picked-up card shows big, with its main move in the bar; all of it fits.
+    await page.locator('[data-zone="hand"] .tile[data-name="Ponder"]').click();
+    await settle();
+    const sh = await page.evaluate(() => document.documentElement.scrollHeight);
+    check(sh <= height + 1, at(`Ponder picked up: the page scrolls (${sh}px)`));
+    for (const sel of ['.goal', '.big-card', '.move-bar button.primary', '.move-bar']) check(await inside(sel), at(`Ponder picked up: ${sel} not in view`));
+    check(await page.locator('.move-bar button.primary').getAttribute('data-label') === 'Cast ({U})', at('Ponder picked up: the main move is not Cast ({U})'));
+    await page.locator('.move-bar').getByRole('button', { name: 'Put it back', exact: true }).click();
 
     // A crowded table scrolls inside itself; your life and storm stay in view.
     for (const nm of ['Ponder', 'Flow State']) {

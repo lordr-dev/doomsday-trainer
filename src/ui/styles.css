@@ -216,7 +216,7 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
 /* Overlays sit in the board's own rows, so the header and the bar stay usable around them. */
 .board > .sheet-inline { position: relative; inset: auto; z-index: 6; grid-column: 1; width: auto; max-height: none; min-height: 0; margin: 0; }
 .board > .pile-sheet { grid-row: goal-start / hand-end; margin-bottom: -8px; }
-.board > .moves { grid-row: opp-start / hand-end; }
+.board > .moves { grid-row: opp-start / bar-end; }
 .board > .choice:not(.pile-sheet) { grid-row: table-start / hand-end; }
 .board.has-pile { max-width: none; }
 .goal-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
@@ -309,6 +309,28 @@ footer.foot ul { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
   box-shadow: 0 -8px 24px rgb(0 0 0 / .3);
 }
 .moves .move { display: grid; gap: 2px; }
+/* A picked-up card: shown large over the dimmed table, its moves under it, its main move in the bar. */
+.board > .moves {
+  background: rgb(10 13 17 / .92); border: 0; border-radius: 18px 18px 0 0; box-shadow: none; padding: 12px 12px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; color: var(--felt-ink);
+}
+.big-card {
+  width: min(250px, 72%); flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column;
+  background: var(--felt-panel); border: 2px solid var(--accent); border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgb(0 0 0 / .5);
+}
+.big-card.opp-item { border-color: var(--opp); }
+.big-art { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 24dvh; object-fit: cover; flex: none; }
+.big-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 0; }
+.big-title h2 { margin: 0; font-size: 1.05rem; line-height: 1.2; }
+.big-type { margin: 2px 0 0; padding: 0 10px; font-size: .75rem; color: var(--felt-muted); }
+.big-card .card-text { margin: 8px; padding: 8px 10px; background: #efe9dc; color: #1d1d21; border-radius: 8px; font-size: .82rem; line-height: 1.35; white-space: pre-line; overflow: auto; min-height: 2.6em; flex: 0 1 auto; }
+.move-list { width: 100%; max-width: 420px; display: grid; gap: 6px; flex: none; }
+.move-list .hint { margin: 0; text-align: center; }
+.card-links { display: flex; gap: 8px; justify-content: center; }
+.card-links button { flex: 1; max-width: 180px; }
+.move-bar { margin-top: auto; width: 100%; max-width: 536px; display: flex; gap: 10px; flex: none; }
+.move-bar .put-back { min-height: 52px; padding: 0 16px; background: var(--felt-panel); border-color: var(--felt-line); color: var(--felt-ink); }
+.move-bar .primary { flex: 1; min-height: 52px; font-size: 1rem; }
 .moves .more-moves, .ask-options, .options { display: flex; flex-wrap: wrap; gap: 6px; }
 .warn { color: var(--warn); margin: 0; }
 .choice .prompt { font-weight: 600; }

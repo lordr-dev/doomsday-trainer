@@ -79,3 +79,31 @@ test('the hand says how many cards it holds, for the fan', () => {
   lock('s07', S07_PILE);
   expect($('.hand').style.getPropertyValue('--n')).toBe(String(all(root, '.hand .tile').length));
 });
+
+/** s07 on your turn, with Consider picked up. */
+function pickUpConsider() {
+  lock('s07', S07_PILE);
+  button('Pass the turn').click();
+  button('Start my turn').click();
+  tapTile('hand', 'Consider');
+}
+
+test('picking up a card shows it big, with its text and its main move', () => {
+  pickUpConsider();
+  expect($('.moves .big-card h2').textContent).toBe('Consider');
+  expect($('.moves .big-card .card-text').textContent).toContain('Surveil 1.');
+  expect($('.moves .move-bar button.primary').dataset.label).toBe('Cast ({U})');
+});
+
+test('Put it back closes it', () => {
+  pickUpConsider();
+  buttonIn($('.moves .move-bar'), 'Put it back').click();
+  expect(has('.moves')).toBe(false);
+  expect($('.table').hasAttribute('inert')).toBe(false);
+});
+
+test('the table, the hand and the bar are inert under a picked-up card', () => {
+  pickUpConsider();
+  for (const sel of ['.opp', '.table', '.hand', '.bar']) expect($(sel).hasAttribute('inert')).toBe(true);
+  expect($('.goal').closest('[inert]')).toBeNull();
+});
