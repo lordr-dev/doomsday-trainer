@@ -145,6 +145,20 @@ try {
     await page.locator('.sheet-inline').evaluate((el) => { el.scrollTop = 0; });
     check(await page.locator('.pool button').count() === 0, at('pool chips still shown at 5/5'));
     check(await inView(), at('Lock in out of view at 5/5'));
+
+    // A card in the pile picks up: its tools fit on the screen, and they move and take it out.
+    await page.locator('.pile-slots li').nth(1).locator('button.slot-card').click();
+    for (const name of ['Draw earlier', 'Draw later', 'Take out']) {
+      const b = await page.getByRole('button', { name, exact: true }).boundingBox();
+      check(b && b.x >= 0 && b.x + b.width <= width + 1 && b.height >= 43.5, at(`"${name}" cut off or small: ${JSON.stringify(b)}`));
+    }
+    await page.getByRole('button', { name: 'Draw later', exact: true }).click();
+    const order = await page.locator('.pile-slots .slot-name').allTextContents();
+    check(order.slice(0, 3).join('|') === `Street Wraith|${ORACLE}|Lotus Petal`, at(`Draw later gave ${order.join('|')}`));
+    await page.getByRole('button', { name: 'Take out', exact: true }).click();
+    check(await page.locator('.pile-slots .slot-card').count() === 4, at('Take out left 5 cards in the pile'));
+    check(await page.locator('.pool button[data-name="Lotus Petal"]:not([disabled])').count() === 1, at('Lotus Petal not back in the pool'));
+    check(!(await inView()) || await lock.isDisabled(), at('Lock in ready at 4/5'));
     await page.close();
   }
 
