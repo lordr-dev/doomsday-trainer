@@ -104,3 +104,106 @@ describe('a sandbox game', () => {
     expect(location.hash).toBe('#sandbox');
   });
 });
+
+const openSandbox = () => { boot(root, store); ($('.sandbox-card button') as HTMLButtonElement).click(); };
+const left = () => $('.sb-left').textContent ?? '';
+const chips = (zone: string) => $$(`.sb-zone[data-zone="${zone}"] .sb-card`).map((e) => e.dataset.name);
+const addSheet = () => one(document.body, '.sheet');
+function add(zone: string, name: string) {
+  buttonIn($(`.sb-zone[data-zone="${zone}"]`), 'Add').click();
+  (addSheet().querySelector(`button[data-name="${name}"]`) as HTMLButtonElement).click();
+  buttonIn(addSheet(), '✕').click();
+}
+
+describe('the setup screen', () => {
+  test('Home opens it, on the blank start', () => {
+    openSandbox();
+    expect(location.hash).toBe('#sandbox');
+    expect($('h1').textContent).toBe('Sandbox');
+    expect(($('#sandbox-from') as HTMLSelectElement).value).toBe('');
+    expect($$('#sandbox-from option').map((o) => o.textContent)).toContain('They have Daze');
+    expect(chips('battlefield')).toEqual(['Underground Sea', 'Underground Sea', 'Underground Sea', 'Underground Sea']);
+    expect($$('.sb-zone[data-zone="battlefield"] .sb-card[aria-pressed="true"]')).toHaveLength(3);
+    expect(left()).toBe('55 cards left for the pile');
+  });
+
+  test('cards come out of the list: the second Oracle is the last', () => {
+    openSandbox();
+    add('hand', ORACLE);
+    expect(chips('hand')).toEqual([ORACLE]);
+    expect(left()).toBe('54 cards left for the pile');
+    buttonIn($('.sb-zone[data-zone="hand"]'), 'Add').click();
+    (addSheet().querySelector(`button[data-name="${ORACLE}"]`) as HTMLButtonElement).click();
+    expect(addSheet().querySelector(`button[data-name="${ORACLE}"]`)).toBeNull();
+    buttonIn(addSheet(), '✕').click();
+    expect(chips('hand')).toEqual([ORACLE, ORACLE]);
+    expect(left()).toBe('53 cards left for the pile');
+    ($(`.sb-zone[data-zone="hand"] button[aria-label="Take ${ORACLE} out of your hand"]`) as HTMLButtonElement).click();
+    expect(chips('hand')).toEqual([ORACLE]);
+  });
+
+  test('tapping a land on the battlefield taps or untaps it', () => {
+    openSandbox();
+    const last = () => $$('.sb-zone[data-zone="battlefield"] .sb-card')[3]!;
+    expect(last().getAttribute('aria-pressed')).toBe('false');
+    last().click();
+    expect(last().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('starting from a drill copies its spot, and the opponent reaches the board', () => {
+    openSandbox();
+    const from = $('#sandbox-from') as HTMLSelectElement;
+    from.value = 's07';
+    from.dispatchEvent(new Event('change'));
+    expect(chips('battlefield')).toEqual(['Underground Sea', 'Underground Sea', 'Underground Sea', 'Island']);
+    expect($$('.sb-opp .chip[aria-pressed="true"]').map((c) => c.textContent)).toEqual(['Daze']);
+    buttonIn($('.sb-opp'), 'Force of Will').click();
+    button('Start').click();
+    expect(location.hash).toBe('#drill');
+    expect($('.opp').textContent).toContain('Daze');
+    expect($('.opp').textContent).toContain('Force of Will');
+    expect($('.counter[data-field="life"] .value').textContent).toBe('18');
+  });
+
+  test('life, storm and floating mana', () => {
+    openSandbox();
+    ($('button[aria-label="Life minus one"]') as HTMLButtonElement).click();
+    ($('button[aria-label="Storm plus one"]') as HTMLButtonElement).click();
+    ($('button[aria-label="Add B mana"]') as HTMLButtonElement).click();
+    ($('button[aria-label="Add B mana"]') as HTMLButtonElement).click();
+    button('Start').click();
+    expect($('.counter[data-field="life"] .value').textContent).toBe('19');
+    expect($('.counter[data-field="storm"] .value').textContent).toBe('2');
+    expect($('[data-field="mana-B"]').textContent).toBe('B 2');
+  });
+
+  test("a list without Doomsday can't start", () => {
+    const app = boot(root, store);
+    store.saveList({ id: 'nodd', name: 'No DD', text: '4 Brainstorm\n56 Island', customCards: [] });
+    app.setActiveList('nodd');
+    app.go('sandbox');
+    expect(button('Start').disabled).toBe(true);
+    expect($('.sb-error').textContent).toBe('Your list has no Doomsday, so there is nothing to test.');
+  });
+
+  test('fresh each time from Home, but kept on the way back from its game', () => {
+    openSandbox();
+    add('hand', 'Ponder');
+    button('Start').click();
+    ($('.board-head .back') as HTMLButtonElement).click();
+    expect(chips('hand')).toEqual(['Ponder']);
+    ($('.screen-top .home-btn') as HTMLButtonElement).click();
+    expect(location.hash).toBe('#home');
+    ($('.sandbox-card button') as HTMLButtonElement).click();
+    expect(chips('hand')).toEqual([]);
+  });
+
+  test('New sandbox after a game starts blank', () => {
+    startBlank();
+    win();
+    button('Result').click();
+    button('New sandbox').click();
+    expect(location.hash).toBe('#sandbox');
+    expect(chips('hand')).toEqual([]);
+  });
+});
