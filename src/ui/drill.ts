@@ -105,7 +105,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
       else if (b.kind === 'passTurn') act({ type: 'passTurn' });
       else act({ type: 'resolveTop' });
     },
-  }, withPips(b.label));
+  }, withPips(b.kind === 'check' ? checkLabel(d) : b.label));
 
   const oracleSeen = [...s.zones.hand, ...s.zones.stack, ...s.zones.battlefield].some((c) => c.name === ORACLE);
   const lib = s.zones.library;
@@ -160,7 +160,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
       choosing ? null : h('div', { class: 'bar' },
         undoButton(),
         banner.button ? coachButton(banner.button)
-          : s.pileLocked && !s.pending ? h('button', { class: 'coach-btn check-btn', onclick: () => { ui.checking = true; rerender(); } }, 'Check')
+          : s.pileLocked && !s.pending ? h('button', { class: 'coach-btn check-btn', onclick: () => { ui.checking = true; rerender(); } }, checkLabel(d))
           : null,
       ),
       s.pending ? choiceSheet(s, app, act, undoButton()) : null,
@@ -192,14 +192,20 @@ export function stepLabel(s: GameState): string {
 
 function boardHead(app: App, d: DrillSession, s: GameState, more: HTMLElement): HTMLElement {
   return h('header', { class: 'board-head' },
-    h('button', { class: 'icon-btn back', 'aria-label': 'Back to drills', onclick: () => app.go('drills') }, icon(BACK)),
+    d.kind === 'sandbox'
+      ? h('button', { class: 'icon-btn back', 'aria-label': 'Back to setup', onclick: () => app.go('sandbox') }, icon(BACK))
+      : h('button', { class: 'icon-btn back', 'aria-label': 'Back to drills', onclick: () => app.go('drills') }, icon(BACK)),
     h('div', { class: 'board-title' }, h('h1', {}, d.title), h('p', { class: 'step' }, stepLabel(s))),
     more);
 }
 
+const checkLabel = (d: DrillSession) => (d.kind === 'sandbox' ? 'Result' : 'Check');
+
 function header(app: App, d: DrillSession): HTMLElement {
   return h('header', { class: 'top screen-top' },
-    h('button', { class: 'back small', onclick: () => app.go('drills') }, '← Drills'),
+    d.kind === 'sandbox'
+      ? h('button', { class: 'back small', onclick: () => app.go('sandbox') }, '← Setup')
+      : h('button', { class: 'back small', onclick: () => app.go('drills') }, '← Drills'),
     h('h1', {}, d.title));
 }
 
@@ -231,7 +237,7 @@ function moreMenu(s: GameState, d: DrillSession, act: (...a: Action[]) => void, 
       h('p', { class: 'brief' }, d.brief),
       s.notes.length ? h('ul', { class: 'notes' }, s.notes.map((n) => h('li', {}, n))) : null,
       h('div', { class: 'row' },
-        h('button', { disabled: !s.pileLocked, onclick: check }, 'Check'),
+        h('button', { disabled: !s.pileLocked, onclick: check }, checkLabel(d)),
         h('button', { onclick: () => act({ type: 'draw' }) }, 'Draw'),
         h('button', { disabled: d.history.past.length === 0, onclick: reset }, 'Reset')),
       canPassTurn(s) ? h('div', { class: 'row' }, h('button', { class: 'pass-btn', onclick: () => act({ type: 'passTurn' }) }, 'Pass the turn')) : null,
@@ -326,11 +332,24 @@ function askOptions(s: GameState, card: CardInstance, m: Move, app: App): [strin
 }
 const label = (c: CardInstance) => `${c.name}${c.tapped ? ' (tapped)' : ''}`;
 
+/** Names to card ids, top first: library copies before graveyard ones, as the builder picks. Names no longer there are skipped. */
+function prefillIds(s: GameState, names: readonly string[]): string[] {
+  const free = [...s.zones.library, ...s.zones.graveyard];
+  const ids: string[] = [];
+  for (const n of names) {
+    const i = free.findIndex((c) => c.name === n);
+    if (i >= 0) ids.push(free.splice(i, 1)[0]!.id);
+  }
+  return ids;
+}
+
 /** A pending choice: it can't be dismissed, only answered (or undone). */
 function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void, undoBtn: HTMLElement): HTMLElement {
   const p = s.pending!;
   const rerender = () => app.render();
   if (p.kind === 'pile') {
+    const d = ui.session;
+    if (d?.prefill && !ui.pilePicked.length) { ui.pilePicked = prefillIds(s, d.prefill); d.prefill = undefined; }
     const host = h('div', {});
     renderPileBuilder(host, s, (ids) => { ui.pilePicked = []; act({ type: 'choose', picks: ids }); }, ui.pilePicked, app.extra, {
       hints: app.store.drawHints(),

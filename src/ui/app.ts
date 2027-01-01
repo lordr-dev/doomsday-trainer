@@ -3,6 +3,8 @@ import { parseDecklist, type DeckList, type ParseResult } from '../decklist';
 import { initHistory, type History } from '../history';
 import { buildFromTemplate } from '../scenarios/build';
 import { dealRandomSpot, type SpotOptions } from '../scenarios/random';
+import { hasDoomsday, templateFromSetup, type SandboxSetup } from '../scenarios/sandbox';
+import { randomSeed } from '../rng';
 import type { HiddenReference, ReferenceAnswer, ScenarioTemplate } from '../scenarios/types';
 import { createStore, type Store } from '../storage';
 import { clear } from './dom';
@@ -12,16 +14,17 @@ import { fitNames } from './fitNames';
 import { capture, play } from './flip';
 import { renderHome } from './home';
 import { renderLists, resetListsState } from './lists';
+import { renderSandbox, resetSandboxState } from './sandbox';
 import { renderSpot, resetSpotState } from './spot';
 import { background } from '../cards/background';
 import { applyBackground } from './backdrop';
 
-export type Route = 'home' | 'drills' | 'spot' | 'lists' | 'drill';
-const ROUTES: Route[] = ['home', 'drills', 'spot', 'lists', 'drill'];
+export type Route = 'home' | 'drills' | 'spot' | 'sandbox' | 'lists' | 'drill';
+const ROUTES: Route[] = ['home', 'drills', 'spot', 'sandbox', 'lists', 'drill'];
 
 export interface DrillSession {
-  kind: 'scenario' | 'spot';
-  /** Grade/flag key: the scenario id, or "spot:<code>". */
+  kind: 'scenario' | 'spot' | 'sandbox';
+  /** Grade/flag key: the scenario id, "spot:<code>", or "sandbox" (never graded). */
   key: string;
   title: string;
   brief: string;
@@ -30,6 +33,10 @@ export interface DrillSession {
   references: ReferenceAnswer[];
   hidden: HiddenReference[];
   code?: string;
+  /** A sandbox game's spot, for Play again and Edit the spot. */
+  setup?: SandboxSetup;
+  /** A pile to fill the builder with, top first (Play again). */
+  prefill?: string[];
 }
 
 export interface App {
@@ -46,6 +53,8 @@ export interface App {
   startScenario(t: ScenarioTemplate): void;
   /** Returns an error message when the list can't make a spot. */
   startSpot(seed: number, opts?: SpotOptions): string | undefined;
+  /** Deals a sandbox spot from the active list; returns an error message when it can't. */
+  startSandbox(setup: SandboxSetup, pile?: string[]): string | undefined;
 }
 
 function routeFromHash(hash: string): Route {
@@ -72,6 +81,8 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
     render() {
       let route = routeFromHash(location.hash);
       if (route === 'drill' && !app.drill) route = 'home';
+      // Fresh each time: the setup is kept only on the way back from its own game.
+      if (route === 'sandbox' && rendered !== 'sandbox' && !(rendered === 'drill' && app.drill?.kind === 'sandbox')) resetSandboxState();
       // Scroll to the top only on a new screen (or a new drill), never when the same screen redraws.
       const changed = route !== rendered || (route === 'drill' && app.drill !== renderedDrill);
       rendered = route;
@@ -82,6 +93,7 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
       if (route === 'lists') renderLists(root, app);
       else if (route === 'drills') renderDrills(root, app);
       else if (route === 'spot') renderSpot(root, app);
+      else if (route === 'sandbox') renderSandbox(root, app);
       else if (route === 'drill') renderDrill(root, app);
       else renderHome(root, app);
       if (route === 'drill') fitNames(root);
@@ -112,6 +124,19 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
       app.go('drill');
       return undefined;
     },
+    startSandbox(setup, pile) {
+      if (!hasDoomsday(app.deck)) return 'Your list has no Doomsday.';
+      const r = buildFromTemplate(templateFromSetup(setup), app.deck, randomSeed());
+      if (!r.ok) return `Your list doesn't have enough of: ${[...new Set(r.missing)].join(', ')}.`;
+      app.drill = {
+        kind: 'sandbox', key: 'sandbox', title: 'Sandbox',
+        brief: 'Your own spot, dealt from your active list. Nothing here is graded.',
+        tags: ['sandbox'], history: initHistory(r.state), references: [], hidden: [],
+        setup: JSON.parse(JSON.stringify(setup)) as SandboxSetup, prefill: pile ? [...pile] : undefined,
+      };
+      app.go('drill');
+      return undefined;
+    },
   };
 
   function loadActive() {
@@ -123,6 +148,7 @@ export function boot(root: HTMLElement, store: Store = createStore()): App {
 
   resetDrillsState();
   resetSpotState();
+  resetSandboxState();
   resetListsState();
   loadActive();
   window.addEventListener('hashchange', () => {
