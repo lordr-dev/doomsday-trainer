@@ -10,11 +10,15 @@
 //   with a crowded table too (which scrolls inside itself, life and storm still in view);
 //   every cost in the fanned hand shows, with 2 cards and with 7; a picked-up card and its moves fit;
 //   a choice's cards and Confirm fit, with the goal and the opponent still in view.
+// - The sandbox at 390x844 and 360x640, in the system font and DejaVu Sans: the setup screen doesn't
+//   scroll sideways and its buttons are 44px and on screen; a pile from the blank start wins, the board
+//   checked at the start, after lock-in and at the end; Play again fills the builder with that pile.
 // Fails on any console error.
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { boardProblems } from './boardCheck.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -282,6 +286,69 @@ try {
     check(await page.locator('[data-scenario="s01"] .copy-json').isVisible(), at('Copy as JSON hidden after ⋯'));
     await page.close();
   }
+  // The sandbox: set up, play a pile to a win, play it again.
+  for (const [width, height, font] of [[390, 844, ''], [360, 640, ''], [390, 844, 'DejaVu Sans'], [360, 640, 'DejaVu Sans']]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    last = page;
+    const at = (msg) => `${width}x${height}${font ? ` ${font}` : ''} sandbox: ${msg}`;
+    page.on('console', (m) => { if (m.type() === 'error') problems.push(at(`console error: ${m.text()}`)); });
+    page.on('pageerror', (e) => problems.push(at(`page error: ${e.message}`)));
+    await page.route('https://cards.scryfall.io/**', (r) => r.abort());
+    if (font) await page.addInitScript((f) => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: `:root { --font: "${f}" !important; } * { font-family: "${f}" !important; }` }))), font);
+    const button = (name, scope = page) => scope.locator(`button[data-label="${name}"]`).or(scope.getByRole('button', { name, exact: true })).first();
+    const bar = (name) => button(name, page.locator('.bar')).click();
+    const tile = (name, zone = 'hand') => page.locator(`[data-zone="${zone}"] .tile[data-name="${name}"]`).first();
+    const move = (name) => button(name, page.locator('.moves')).click();
+    const board = async (where) => {
+      for (const p of await page.evaluate(boardProblems)) problems.push(at(`${where}: ${p}`));
+    };
+    const setupFits = async (where) => {
+      const r = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const bad = [...document.querySelectorAll('main.sandbox button, main.sandbox select')].filter((e) => e.offsetParent).map((e) => {
+          const b = e.getBoundingClientRect();
+          return { t: (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30), h: Math.round(b.height), l: Math.round(b.left), r: Math.round(b.right) };
+        }).filter((x) => x.h < 43.5 || x.l < 0 || x.r > vw);
+        return { over: document.documentElement.scrollWidth - vw, bad };
+      });
+      check(r.over <= 0, at(`${where}: the page scrolls sideways by ${r.over}px`));
+      for (const b of r.bad) problems.push(at(`${where}: button "${b.t}" is ${b.h}px tall or off the side (${b.l}..${b.r})`));
+    };
+    const PILE = ['Consider', 'Street Wraith', ORACLE, 'Force of Will', 'Brainstorm'];
+
+    await page.goto(pathToFileURL(file).href);
+    await page.locator('.sandbox-card button').click();
+    await setupFits('blank start');
+    // A card in hand, then back out: the setup screen with chips in every zone.
+    await page.locator('.sb-zone[data-zone="graveyard"] button[data-label="Add"]').click();
+    await page.locator('.sheet button[data-name="Dark Ritual"]').click();
+    await page.locator('.sheet button[aria-label="Close"]').click();
+    await setupFits('with a graveyard card');
+    await button('Start').click();
+    await board('start');
+    await bar('Resolve Doomsday');
+    for (const nm of PILE) await page.locator(`.pool button[data-name="${nm}"]`).click();
+    await button('Lock in pile').click();
+    await board('after lock-in');
+    await bar('Pass the turn');
+    await bar('Start my turn');
+    await tile('Consider').click(); await move('Cast ({U})'); await bar('Resolve');
+    await button('Confirm', page.locator('.choice')).click();
+    await tile('Street Wraith').click(); await move('Cycle (2 life)'); await bar('Resolve');
+    await tile(ORACLE).click(); await move('Cast ({U}{U})'); await bar('Resolve'); await bar('Resolve');
+    check(await page.locator('.banner-text').textContent() === 'You won.', at('no win'));
+    await board('won');
+    await bar('Result');
+    check(await page.locator('.sandbox-result h2').textContent() === 'You won', at('Result is not "You won"'));
+    await button('Play again').click();
+    await bar('Resolve Doomsday');
+    const slots = await page.locator('.pile-slots .slot-name').allTextContents();
+    check(slots.join('|') === PILE.join('|'), at(`Play again's pile is ${slots.join('|')}`));
+    check(await button('Lock in pile').isEnabled(), at('Play again: Lock in is disabled'));
+    await page.locator('.board-head .back').click();
+    check(await page.locator('.sb-zone[data-zone="graveyard"] .sb-card').count() === 1, at('Back to setup lost the setup'));
+    await page.close();
+  }
 } catch (e) {
   problems.push(`crashed: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
   if (process.env.PLAY_SHOT && last) await last.screenshot({ path: process.env.PLAY_SHOT }).catch(() => {});
@@ -293,4 +360,4 @@ if (problems.length) {
   console.error(`play: ${problems.length} problem(s)\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640; board at 390x844, 360x640; drill list)');
+console.log('play: ok (390, 360; builder at 390x844, 360x844, 360x640; board at 390x844, 360x640; drill list; sandbox at 390x844 and 360x640, system font and DejaVu Sans)');

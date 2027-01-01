@@ -1,4 +1,5 @@
 import { INTERACTIONS, INTERACTION_IDS } from '../interactions';
+import { randomSeed } from '../rng';
 import { seedFromCode } from '../scenarios/random';
 import type { InteractionId } from '../state';
 import type { App } from './app';
@@ -59,12 +60,4 @@ export function renderSpot(root: HTMLElement, app: App): void {
     ),
     footer(),
   );
-}
-
-function randomSeed(): number {
-  try {
-    return crypto.getRandomValues(new Uint32Array(1))[0]!;
-  } catch {
-    return Math.floor(Math.random() * 0xffffffff);
-  }
 }

@@ -34,3 +34,12 @@ export function hashString(s: string): number {
   }
   return h >>> 0;
 }
+
+/** A fresh random 32-bit seed. */
+export function randomSeed(): number {
+  try {
+    return crypto.getRandomValues(new Uint32Array(1))[0]!;
+  } catch {
+    return Math.floor(Math.random() * 0xffffffff);
+  }
+}
