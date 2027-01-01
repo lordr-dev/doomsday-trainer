@@ -64,6 +64,29 @@ describe('home', () => {
     expect(window.location.hash).toBe('#lists');
   });
 
+  test('the next drill shows its difficulty and what the opponent holds', () => {
+    for (const t of STARTER_SCENARIOS) if (t.id !== 's07') store.setGrade(t.id, 'got');
+    boot(root, store);
+    const next = $('.next-drill');
+    expect(next.textContent).toContain('They have Daze');
+    expect(next.querySelector('[aria-label="Difficulty 2 of 3"]')).not.toBeNull();
+    expect(one(next, '.they-hold').textContent).toBe('They holdDaze');
+  });
+
+  test('progress says how many are marked missed', () => {
+    store.setGrade('s01', 'got');
+    store.setGrade('s02', 'missed');
+    boot(root, store);
+    expect($('.progress-line').textContent).toContain('2 of 15 done');
+    expect($('.progress-line').textContent).toContain('1 to retry');
+  });
+
+  test('how a drill works is three steps, always shown', () => {
+    boot(root, store);
+    expect(root.querySelector('details.how')).toBeNull();
+    expect($$('.how-steps li strong').map((e) => e.textContent)).toEqual(['Build', 'Play', 'Check']);
+  });
+
   test('old #home and #lists hashes still route', () => {
     window.location.hash = '#lists';
     boot(root, store);
@@ -119,6 +142,35 @@ describe('all drills', () => {
     expect($('[data-scenario="s05"]').textContent).toContain('Flagged');
     button('Flagged').click();
     expect($$('.scenario-row').map((r) => r.dataset.scenario)).toEqual(['s05']);
+  });
+
+  test('the filters show their counts and the header says how many are done', () => {
+    store.setGrade('s02', 'missed');
+    store.setGrade('s03', 'got');
+    store.setFlag('s05', 'hmm');
+    openDrills();
+    expect($$('.filters button').map((b) => b.textContent)).toEqual(['All15', 'Missed1', 'Flagged1']);
+    expect($('.screen-top .sub').textContent).toBe('2 of 15 done');
+  });
+
+  test('each group says how many of its drills are done', () => {
+    store.setGrade('s01', 'got');
+    store.setGrade('s02', 'close');
+    store.setGrade('s03', 'missed');
+    openDrills();
+    const heads = $$('.drill-group .group-count').map((e) => e.textContent);
+    expect(heads).toEqual(['2 of 2', '1 of 3', '0 of 3', '0 of 7']);
+  });
+
+  test('a row says its difficulty and where you stand, and the next drill is marked', () => {
+    store.setGrade('s01', 'got');
+    store.setFlag('s06', 'timing');
+    openDrills();
+    expect($('[data-scenario="s01"] .row-sub').textContent).toBe('Easy · Got it');
+    expect($('[data-scenario="s06"] .row-sub').textContent).toBe('Hard · Flagged');
+    expect($('[data-scenario="s02"]').classList.contains('up-next')).toBe(true);
+    expect($('[data-scenario="s02"] .row-sub').textContent).toBe('Easy · Up next');
+    expect($$('.scenario-row.up-next')).toHaveLength(1);
   });
 
   test('opening a scenario goes to the drill screen', () => {

@@ -82,22 +82,24 @@ describe('playmat', () => {
     addToPile('Brainstorm');
     addToPile('Consider');
     expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Brainstorm', 'Consider']);
-    ($$('.pile-slots li')[1]!.querySelector('button[aria-label="Move up"]') as HTMLButtonElement).click();
+    ($$('.pile-slots li')[1]!.querySelector('button.slot-card') as HTMLButtonElement).click();
+    button('Draw earlier').click();
     expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Consider', 'Brainstorm']);
-    ($$('.pile-slots li')[1]!.querySelector('button[aria-label="Remove"]') as HTMLButtonElement).click();
+    ($$('.pile-slots li')[1]!.querySelector('button.slot-card') as HTMLButtonElement).click();
+    button('Take out').click();
     expect($$('.pile-slots li .slot-name').map((e) => e.textContent)).toEqual(['Consider']);
     ['Street Wraith', ORACLE, 'Force of Will'].forEach(addToPile);
     expect(lockBtn().disabled).toBe(true);
     addToPile('Brainstorm');
     expect(lockBtn().disabled).toBe(false);
     expect($$('.pool button')).toHaveLength(0);
-    expect($('.pool-full').textContent).toBe('All 5 picked. Tap ✕ on a card to swap it.');
+    expect($('.pool-full').textContent).toBe('All 5 picked. Tap a card in the pile to swap it.');
   });
 
   test('the pile builder says when each card is drawn, and remembers when you turn that off', () => {
     openScenario('s01');
     button('Resolve Doomsday').click();
-    expect($$('.slot-when').map((e) => e.textContent)).toEqual(['Your next draw step', '1 extra draw', '2 extra draws', '3 extra draws', '4 extra draws']);
+    expect($$('.slot-when').map((e) => e.textContent)).toEqual(['Draw step', '+1 draw', '+2 draws', '+3 draws', '+4 draws']);
     button('Hide draw hints').click();
     expect($$('.slot-when')).toHaveLength(0);
     expect(store.drawHints()).toBe(false);

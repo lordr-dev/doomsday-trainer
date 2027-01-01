@@ -4,13 +4,14 @@ import type { ScenarioTemplate } from '../scenarios/types';
 import type { Grade } from '../storage';
 import type { App } from './app';
 import { copyText, h } from './dom';
-import { footer, screenHeader } from './home';
+import { difficultyDots, footer, levelOf, nextDrill, screenHeader } from './home';
+import { ALERT, CHECK, FLAG, PLAY, TILDE, icon } from './icons';
 import { INTERACTION_TAGS } from './links';
 
 type Filter = 'all' | 'missed' | 'flagged';
 const GRADE_LABEL: Record<Grade, string> = { got: 'Got it', close: 'Close', missed: 'Missed' };
 
-const MARK: Record<Grade, string> = { got: '✓', close: '~', missed: '✕' };
+const MARK: Record<Grade, string> = { got: CHECK, close: TILDE, missed: ALERT };
 
 const ui = { filter: 'all' as Filter, importText: '' };
 
@@ -42,22 +43,32 @@ export function renderDrills(root: HTMLElement, app: App): void {
     ...STARTER_SCENARIOS.map((t) => ({ t, custom: false })),
     ...store.customScenarios().map((t) => ({ t, custom: true })),
   ];
+  const count = (f: Filter) => all.filter(({ t }) =>
+    f === 'all' ? true : f === 'missed' ? store.grade(t.id)?.grade === 'missed' : Boolean(store.flag(t.id))).length;
   const visible = all.filter(({ t }) =>
     ui.filter === 'all' ? true : ui.filter === 'missed' ? store.grade(t.id)?.grade === 'missed' : Boolean(store.flag(t.id)));
+  const label = { all: 'All', missed: 'Missed', flagged: 'Flagged' } as const;
   const filterChips = (['all', 'missed', 'flagged'] as Filter[]).map((f) =>
-    h('button', { class: `chip${ui.filter === f ? ' on' : ''}`, 'aria-pressed': String(ui.filter === f), onclick: () => { ui.filter = f; rerender(); } },
-      f === 'all' ? 'All' : f === 'missed' ? 'Missed' : 'Flagged'));
+    h('button', { class: `chip${ui.filter === f ? ' on' : ''}`, 'data-label': label[f], 'aria-pressed': String(ui.filter === f), onclick: () => { ui.filter = f; rerender(); } },
+      label[f], h('span', { class: 'chip-count' }, String(count(f)))));
 
+  const available = STARTER_SCENARIOS.filter((t) => buildFromTemplate(t, app.deck).ok);
+  const upNext = available.length ? nextDrill(store, available).id : undefined;
   const names = [...GROUPS.map((g) => g.name), 'Your drills'];
   const groups = names.map((name) => {
-    const rows = visible.filter(({ t }) => groupOf(t) === name).map(({ t, custom }) => scenarioRow(app, t, custom));
-    return rows.length ? h('section', { class: 'drill-group' }, h('h2', {}, name), h('ol', { class: 'scenario-list' }, rows)) : null;
+    const inGroup = visible.filter(({ t }) => groupOf(t) === name);
+    const rows = inGroup.map(({ t, custom }) => scenarioRow(app, t, custom, t.id === upNext));
+    const doneHere = inGroup.filter(({ t }) => store.grade(t.id)).length;
+    return rows.length ? h('section', { class: 'drill-group' },
+      h('div', { class: 'group-head' }, h('h2', {}, name), h('span', { class: 'group-count' }, `${doneHere} of ${inGroup.length}`)),
+      h('ol', { class: 'scenario-list' }, rows)) : null;
   }).filter(Boolean);
+  const done = STARTER_SCENARIOS.filter((t) => store.grade(t.id)).length;
 
   root.append(
-    screenHeader(app, 'All drills'),
+    screenHeader(app, 'All drills', `${done} of ${STARTER_SCENARIOS.length} done`),
     h('main', { class: 'drills' },
-      h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter drills' }, filterChips),
+      h('div', { class: 'chips filters', role: 'group', 'aria-label': 'Filter drills' }, filterChips),
       groups.length ? h('div', { class: 'drill-groups' }, groups) : h('p', { class: 'empty' }, ui.filter === 'missed' ? 'Nothing marked missed yet.' : 'No flagged drills.'),
       importPanel(app),
     ),
@@ -95,29 +106,30 @@ function importPanel(app: App): HTMLElement {
   return panel;
 }
 
-function scenarioRow(app: App, t: ScenarioTemplate, isCustom: boolean): HTMLElement {
+function scenarioRow(app: App, t: ScenarioTemplate, isCustom: boolean, upNext: boolean): HTMLElement {
   const built = buildFromTemplate(t, app.deck);
   const grade = app.store.grade(t.id);
   const flag = app.store.flag(t.id);
   const needs = built.ok ? '' : summarize(built.missing);
   // Tags, Copy as JSON and Remove: rarely needed, so behind a ⋯ on the drill's own line.
   const actions = h('div', { class: 'row-actions', hidden: true });
-  const more = h('button', { class: 'small row-more', 'aria-label': `More for ${t.title}`, 'aria-expanded': 'false',
+  const more = h('button', { class: 'row-more', 'aria-label': `More for ${t.title}`, 'aria-expanded': 'false',
     onclick: () => {
       actions.hidden = !actions.hidden;
       more.setAttribute('aria-expanded', String(!actions.hidden));
     } }, '⋯');
-  const host = h('li', { class: `scenario-row${built.ok ? '' : ' unavailable'}`, 'data-scenario': t.id },
-    h('button', { class: 'open', disabled: !built.ok, title: grade ? GRADE_LABEL[grade.grade] : null, onclick: () => app.startScenario(t) },
-      h('span', { class: `state ${grade?.grade ?? ''}`, 'aria-hidden': 'true' }, grade ? MARK[grade.grade] : ''),
-      // The mark shows the grade; screen readers and the tooltip say it.
-      grade ? h('span', { class: 'sr-only' }, `${GRADE_LABEL[grade.grade]}: `) : null,
-      h('span', { class: 'title' }, t.title),
-      h('span', { class: 'dots', 'aria-label': `Difficulty ${t.difficulty} of 3` }, '●'.repeat(t.difficulty) + '○'.repeat(3 - t.difficulty)),
+  // One badge says where you stand: your grade, else a flag, else whether it's next.
+  const badge = grade ? icon(MARK[grade.grade]) : flag ? icon(FLAG) : upNext ? icon(PLAY) : null;
+  const state = grade?.grade ?? (flag ? 'flagged' : upNext ? 'next' : '');
+  const sub = [levelOf(t), grade ? GRADE_LABEL[grade.grade] : null, flag ? 'Flagged' : null, upNext && !grade ? 'Up next' : null].filter(Boolean).join(' · ');
+  const host = h('li', { class: `scenario-row${built.ok ? '' : ' unavailable'}${upNext ? ' up-next' : ''}`, 'data-scenario': t.id },
+    h('button', { class: 'open', disabled: !built.ok, title: flag?.note || null, onclick: () => app.startScenario(t) },
+      h('span', { class: `state ${state}`, 'aria-hidden': 'true' }, badge),
+      h('span', { class: 'row-text' }, h('span', { class: 'title' }, t.title), h('span', { class: 'row-sub' }, sub)),
+      difficultyDots(t.difficulty),
     ),
     more,
     h('div', { class: 'meta' },
-      flag ? h('span', { class: 'badge flagged', title: flag.note }, 'Flagged') : null,
       built.ok && built.hidden.length ? h('span', { class: 'hint small' }, `${built.hidden.length} answer${built.hidden.length > 1 ? 's' : ''} need cards you don't run`) : null,
       needs ? h('span', { class: 'needs' }, `Needs ${needs} (not in this list)`) : null,
     ),

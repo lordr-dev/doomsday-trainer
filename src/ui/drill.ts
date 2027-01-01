@@ -13,6 +13,7 @@ import { manaCost, openCardSheet, typeLine } from './cardSheet';
 import { checkView } from './checkView';
 import { h, openSheet } from './dom';
 import { renderPileBuilder } from './pileBuilder';
+import { ARROW, BACK, MORE, UNDO, icon } from './icons';
 import { labelButton, rulesText, withPips } from './pips';
 import { knownReach, watchReach } from './reachWatch';
 import { tile } from './tile';
@@ -39,6 +40,8 @@ interface DrillUi {
   /** The pending choice's picks so far, in tap order. */
   picks: string[];
   pilePicked: string[];
+  /** The pile builder's open tab, kept while you build. */
+  pileTab?: string;
   checking: boolean;
   flagging: boolean;
   error?: string;
@@ -114,7 +117,7 @@ export function renderDrill(root: HTMLElement, app: App): void {
   const choosing = !!s.pending && s.pending.kind !== 'pile';
   const undoButton = () => h('button', {
     class: 'undo icon-btn', 'aria-label': 'Undo', 'data-label': 'Undo', disabled: d.history.past.length === 0,
-    onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked }; rerender(); },
+    onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked, pileTab: ui.pileTab }; rerender(); },
   }, icon(UNDO));
   const top = s.zones.stack[s.zones.stack.length - 1];
   const overlay = s.pending?.kind === 'pile' ? 'has-pile' : s.pending ? 'has-choice' : '';
@@ -170,18 +173,6 @@ export function renderDrill(root: HTMLElement, app: App): void {
     : s.pending ? '.table, .hand'
     : root.querySelector('.moves') ? '.opp, .table, .hand, .bar' : '';
   if (covered) for (const el of root.querySelectorAll(covered)) el.setAttribute('inert', '');
-}
-
-const ARROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
-const UNDO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>';
-const MORE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
-const BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>';
-
-/** A fixed icon, drawn from our own markup; hidden from screen readers (its button has the label). */
-function icon(svg: string): HTMLElement {
-  const el = h('span', { class: 'icon', 'aria-hidden': 'true' });
-  el.innerHTML = svg;
-  return el;
 }
 
 function withClass(el: HTMLElement, cls: string): HTMLElement {
@@ -344,6 +335,8 @@ function choiceSheet(s: GameState, app: App, act: (...a: Action[]) => void, undo
     renderPileBuilder(host, s, (ids) => { ui.pilePicked = []; act({ type: 'choose', picks: ids }); }, ui.pilePicked, app.extra, {
       hints: app.store.drawHints(),
       setHints: (on) => app.store.setDrawHints(on),
+      tab: ui.pileTab,
+      setTab: (tab) => { ui.pileTab = tab; },
     });
     return h('section', { class: 'sheet-inline choice pile-sheet', role: 'dialog', 'aria-label': 'Build your pile' }, host);
   }

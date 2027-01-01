@@ -1,6 +1,7 @@
 // Runs in the page, on the drill screen: what a player on this phone would trip over right now.
 // - The page scrolls, or the header, goal, bar or an overlay's buttons are off the screen.
 // - A button you can reach is under 44px tall (pile picks and the closed More menu aside), or its text is cut.
+//   A button past the side counts too, except a pool tab: that row scrolls sideways (but must not itself run off).
 // - With no overlay open, a card on the stack is covered where its name is.
 // - The picked-up card's rules text doesn't fit its box.
 // - A choice's card or button is cut off at the edge of the choice.
@@ -27,7 +28,14 @@ export function boardProblems() {
     const r = b.getBoundingClientRect();
     const name = (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 30);
     if (r.height < 43.5 && !b.closest('.pool')) out.push(`button "${name}" is ${Math.round(r.height)}px tall`);
-    if (r.right > W + 1 || r.left < -1) out.push(`button "${name}" runs off the side`);
+    // The pool's tabs are a row that scrolls sideways: a tab past the edge is reached by scrolling it.
+    if ((r.right > W + 1 || r.left < -1) && !b.closest('.pool-tabs')) out.push(`button "${name}" runs off the side`);
+  }
+  const tabs = document.querySelector('.pool-tabs');
+  if (tabs) {
+    const r = tabs.getBoundingClientRect();
+    if (r.left < -1 || r.right > W + 1) out.push('the pool tabs run off the side');
+    if (tabs.scrollWidth > tabs.clientWidth + 1 && getComputedStyle(tabs).overflowX !== 'auto') out.push('the pool tabs are cut off and do not scroll');
   }
   if (!document.querySelector('.board.has-pile, .sheet-inline')) {
     for (const t of document.querySelectorAll('.stack-zone .tile')) {
