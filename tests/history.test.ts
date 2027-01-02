@@ -28,3 +28,22 @@ test('undo on empty past is a no-op', () => {
   const h = initHistory(stateWith({}));
   expect(undo(h)).toBe(h);
 });
+
+test('history keeps each move beside its state: undo drops it, reset clears them', async () => {
+  const { buildFromTemplate } = await import('../src/scenarios/build');
+  const { parseDecklist } = await import('../src/decklist');
+  const { DEFAULT_LIST_TEXT } = await import('../src/defaultList');
+  const { STARTER_SCENARIOS } = await import('../src/scenarios/starter');
+  const { applyAction, initHistory, resetHistory, undo } = await import('../src/history');
+  const r = buildFromTemplate(STARTER_SCENARIOS[0]!, parseDecklist(DEFAULT_LIST_TEXT));
+  if (!r.ok) throw new Error('no build');
+  let h = initHistory(r.state);
+  expect(h.actions).toEqual([]);
+  h = applyAction(h, { type: 'counter', field: 'life', delta: -1 });
+  h = applyAction(h, { type: 'counter', field: 'storm', delta: 1 });
+  expect(h.actions.map((a) => a.type)).toEqual(['counter', 'counter']);
+  expect(h.actions).toHaveLength(h.past.length);
+  h = undo(h);
+  expect(h.actions).toEqual([{ type: 'counter', field: 'life', delta: -1 }]);
+  expect(resetHistory(h).actions).toEqual([]);
+});

@@ -10,6 +10,7 @@ import { nextDrill } from './home';
 import { wikiFor } from './links';
 import { flagReport, issueUrl } from './report';
 import { resetSandboxState } from './sandbox';
+import { playByPlay } from '../playByPlay';
 
 const GRADE_LABEL: Record<Grade, string> = { got: 'Got it', close: 'Close', missed: 'Missed' };
 
@@ -24,7 +25,7 @@ export interface CheckState { flagging: boolean }
 
 /** Your pile beside each reference answer, the grade and flag, and the way on. */
 export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: () => void, back: () => void): HTMLElement {
-  if (d.kind === 'sandbox') return sandboxResult(app, d, back);
+  if (d.kind === 'sandbox') return sandboxResult(app, d);
   const { store } = app;
   const mine = lockedPile(d) ?? [];
   const grade = store.grade(d.key);
@@ -121,18 +122,18 @@ export function checkView(app: App, d: DrillSession, ui: CheckState, rerender: (
 }
 
 /** A sandbox game's end: how it went, your pile and what happened. Never graded. */
-function sandboxResult(app: App, d: DrillSession, back: () => void): HTMLElement {
+function sandboxResult(app: App, d: DrillSession): HTMLElement {
   const s = d.history.present;
   const mine = lockedPile(d) ?? [];
   const title = heading(s, app.extra);
+  const happened = playByPlay(d.history);
   return h('section', { class: 'panel check sandbox-result' },
-    h('div', { class: 'row' }, h('button', { class: 'small', onclick: back }, '← Back to the table')),
     h('h2', {}, title === 'Check your pile' ? 'Still playing' : title),
     s.overrides?.length ? h('div', { class: 'overrides', role: 'note' },
       h('p', {}, 'You used tools that skip the rules:'), h('ul', {}, s.overrides.map((l) => h('li', {}, l)))) : null,
     h('h3', {}, 'Your pile'),
     mine.length ? h('ol', { class: 'ref-pile your-pile' }, mine.map((n) => h('li', {}, n))) : h('p', { class: 'empty' }, 'Not locked in yet.'),
-    s.log.length ? h('details', { class: 'log' }, h('summary', {}, 'What happened'), h('ol', {}, s.log.map((l) => h('li', {}, l)))) : null,
+    happened.length ? h('details', { class: 'log', open: true }, h('summary', {}, 'What happened'), h('ol', {}, happened.map((l) => h('li', {}, l)))) : null,
     h('div', { class: 'row sandbox-next' },
       h('button', { class: 'primary', onclick: () => app.startSandbox(d.setup!, mine.length ? mine : undefined) }, 'Play again'),
       h('button', { onclick: () => app.go('sandbox') }, 'Edit the spot'),

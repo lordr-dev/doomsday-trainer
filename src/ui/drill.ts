@@ -117,7 +117,13 @@ export function renderDrill(root: HTMLElement, app: App): void {
   const choosing = !!s.pending && s.pending.kind !== 'pile';
   const undoButton = () => h('button', {
     class: 'undo icon-btn', 'aria-label': 'Undo', 'data-label': 'Undo', disabled: d.history.past.length === 0,
-    onclick: () => { d.history = undo(d.history); ui = { ...fresh(d), pilePicked: ui.pilePicked, pileTab: ui.pileTab }; rerender(); },
+    onclick: () => {
+      const undone = d.history.actions?.[d.history.actions.length - 1];
+      d.history = undo(d.history);
+      const relock = undone?.type === 'choose' && d.history.present.pending?.kind === 'pile' && !ui.pilePicked.length ? undone.picks : undefined;
+      ui = { ...fresh(d), pilePicked: relock ? [...relock] : ui.pilePicked, pileTab: ui.pileTab };
+      rerender();
+    },
   }, icon(UNDO));
   const top = s.zones.stack[s.zones.stack.length - 1];
   const overlay = s.pending?.kind === 'pile' ? 'has-pile' : s.pending ? 'has-choice' : '';
@@ -204,7 +210,7 @@ const checkLabel = (d: DrillSession) => (d.kind === 'sandbox' ? 'Result' : 'Chec
 function header(app: App, d: DrillSession): HTMLElement {
   return h('header', { class: 'top screen-top' },
     d.kind === 'sandbox'
-      ? h('button', { class: 'back small', onclick: () => app.go('sandbox') }, '← Setup')
+      ? h('button', { class: 'back small', onclick: () => { ui.checking = false; app.render(); } }, '← Back to the table')
       : h('button', { class: 'back small', onclick: () => app.go('drills') }, '← Drills'),
     h('h1', {}, d.title));
 }
