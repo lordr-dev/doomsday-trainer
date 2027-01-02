@@ -31,6 +31,8 @@ export function renderSandbox(root: HTMLElement, app: App): void {
   const canStart = hasDoomsday(app.deck);
   const left = cardsLeft(setup, app.deck);
   const leftCount = [...left.values()].reduce((a, b) => a + b, 0);
+  // Doomsday builds the pile from the library and the graveyard, so graveyard cards still count.
+  const forPile = leftCount + setup.graveyard.length;
   const drills = [...STARTER_SCENARIOS, ...app.store.customScenarios()].filter((t) => buildFromTemplate(t, app.deck).ok);
 
   const from = h('select', {
@@ -111,7 +113,7 @@ export function renderSandbox(root: HTMLElement, app: App): void {
         h('p', { class: 'label' }, 'Opponent holds'),
         h('div', { class: 'chips sb-opp', role: 'group', 'aria-label': 'Opponent holds' }, opp),
         h('p', { class: 'hint small' }, setup.interaction.length ? 'They hold what you picked.' : 'None picked: they hold nothing.'),
-        h('p', { class: 'sb-left' }, `${leftCount} cards left for the pile${leftCount < 5 ? ': the pile will be all of them' : ''}`),
+        h('p', { class: 'sb-left' }, `${forPile} cards left for the pile${forPile < 5 ? ': the pile will be all of them' : ''}`),
         error ? h('p', { class: 'error sb-error', role: 'alert' }, error) : null,
         h('button', { class: 'primary big', disabled: !canStart, onclick: start }, 'Start'),
       ),

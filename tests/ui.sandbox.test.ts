@@ -85,6 +85,72 @@ describe('a sandbox game', () => {
     expect(store.flag('sandbox')).toBeUndefined();
   });
 
+  test('What happened is a play-by-play of the whole game', () => {
+    startBlank();
+    win();
+    button('Result').click();
+    const lines = $$('.sandbox-result .log li').map((e) => e.textContent);
+    const at = (line: string) => {
+      const i = lines.indexOf(line);
+      if (i < 0) throw new Error(`no "${line}" in:\n${lines.join('\n')}`);
+      return i;
+    };
+    const order = [
+      'Doomsday resolves.',
+      `Lock in the pile: ${PILE.join(', ')}. Life 20 → 10.`,
+      'You pass the turn. The opponent does nothing but hold their interaction.',
+      'Your turn: you untap and draw Consider.',
+      'Cast Consider.',
+      'Cycle Street Wraith. Life 10 → 8.',
+      `Cast ${ORACLE}.`,
+      'You won.',
+    ].map(at);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect($('.sandbox-result details.log').hasAttribute('open')).toBe(true);
+  });
+
+  test('paying for Daze reads as a move', () => {
+    const app = boot(root, store);
+    app.startSandbox({ ...blankSetup(app.deck), interaction: ['daze'] });
+    button('Resolve Doomsday').click();
+    PILE.forEach(addToPile);
+    button('Lock in pile').click();
+    button('Pass the turn').click();
+    button('Start my turn').click();
+    tapTile('hand', 'Consider'); move('Cast ({U})'); button('Resolve').click();
+    buttonIn($('.choice'), 'Confirm').click();
+    tapTile('hand', 'Street Wraith'); move('Cycle (2 life)'); button('Resolve').click();
+    tapTile('hand', ORACLE); move('Cast ({U}{U})');
+    button('Resolve').click();
+    buttonIn($('.choice'), 'Pay 1').click();
+    button('Resolve').click(); button('Resolve').click();
+    expect(banner()).toBe('You won.');
+    button('Result').click();
+    const lines = $$('.sandbox-result .log li').map((e) => e.textContent);
+    expect(lines).toContain(`Opponent casts Daze on ${ORACLE}.`);
+    expect(lines).toContain(`Pay {1} for ${ORACLE}.`);
+  });
+
+  test('the result has one way back to the table, in the header', () => {
+    startBlank();
+    win();
+    button('Result').click();
+    expect($$('.sandbox-result button').map((b) => b.textContent)).not.toContain('← Back to the table');
+    buttonIn($('.screen-top'), '← Back to the table').click();
+    expect($$('.sandbox-result')).toHaveLength(0);
+    expect(banner()).toBe('You won.');
+  });
+
+  test('undoing the lock-in keeps the pile in the builder', () => {
+    startBlank();
+    button('Resolve Doomsday').click();
+    PILE.forEach(addToPile);
+    button('Lock in pile').click();
+    ($('.bar .undo') as HTMLButtonElement).click();
+    expect(slotNames()).toEqual(PILE);
+    expect(button('Lock in pile').disabled).toBe(false);
+  });
+
   test('Play again deals the same spot with the last pile filled in', () => {
     startBlank();
     win();
@@ -140,6 +206,14 @@ describe('the setup screen', () => {
     expect(left()).toBe('53 cards left for the pile');
     ($(`.sb-zone[data-zone="hand"] button[aria-label="Take ${ORACLE} out of your hand"]`) as HTMLButtonElement).click();
     expect(chips('hand')).toEqual([ORACLE]);
+  });
+
+  test('cards in the graveyard still count toward the pile: Doomsday can take them', () => {
+    openSandbox();
+    add('graveyard', 'Dark Ritual');
+    expect(left()).toBe('55 cards left for the pile');
+    add('hand', 'Ponder');
+    expect(left()).toBe('54 cards left for the pile');
   });
 
   test('tapping a land on the battlefield taps or untaps it', () => {
